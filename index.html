@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>Кийлів наживо</title>
+<style>
+*{box-sizing:border-box;margin:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;overflow:hidden;background:#111827;color:#f4f6fb;font:16px/1.35 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;user-select:none;-webkit-user-select:none}
+canvas#c{position:fixed;inset:0;width:100%;height:100%;touch-action:none;display:block;cursor:grab}
+canvas#c:active{cursor:grabbing}
+.top{position:fixed;inset:0 0 auto 0;padding:calc(16px + env(safe-area-inset-top)) 18px 40px;display:flex;justify-content:space-between;gap:16px;pointer-events:none;background:linear-gradient(#0a0e1acc,#0a0e1a00)}
+h1{font-size:26px;line-height:1.15}
+#status{color:#c3cde0}#status.on{color:#ffc83d}
+#sky{text-align:right;white-space:nowrap}#street{color:#c3cde0;font-size:14px}
+.bottom{position:fixed;inset:auto 0 0 0;padding:44px 16px calc(12px + env(safe-area-inset-bottom));background:linear-gradient(#0a0e1a00,#0a0e1ae6 45%);pointer-events:none}
+.bottom>*{pointer-events:auto}
+.bar{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}
+button{font:inherit;font-size:15px;color:#f4f6fb;background:#1d2740;border:1px solid #3a4868;border-radius:10px;padding:9px 13px;min-height:44px;cursor:pointer;touch-action:manipulation}
+button:hover{background:#283454}button:focus-visible,input:focus-visible{outline:2px solid #ffc83d;outline-offset:2px}
+button[aria-pressed=true]{background:#ffc83d;color:#1a1f2e;border-color:#ffc83d}
+.line{position:relative;height:30px}
+#strip{position:absolute;inset:9px 0;border-radius:4px;overflow:hidden;background:#34405c;display:flex}
+#strip i{flex:1}#strip .p{background:#ffc83d}#strip .m{background:#8a7a45}#strip .u{background:#4d5568}
+#time{position:absolute;inset:0;width:100%;height:30px;margin:0;appearance:none;-webkit-appearance:none;background:none;cursor:pointer}
+#time::-webkit-slider-thumb{-webkit-appearance:none;width:8px;height:30px;border-radius:4px;background:#fff;box-shadow:0 0 0 2px #0a0e1a}
+#time::-moz-range-thumb{width:8px;height:30px;border:0;border-radius:4px;background:#fff;box-shadow:0 0 0 2px #0a0e1a}
+.hours{display:flex;justify-content:space-between;font-size:12px;color:#aab6cd;font-variant-numeric:tabular-nums}
+.note{font-size:12px;color:#aab6cd;margin-top:4px}.note a{color:inherit}
+#home{position:fixed;left:0;top:0;background:#fff;color:#141a2a;font-weight:600;font-size:15px;border-radius:8px;padding:5px 11px;pointer-events:none;display:none;white-space:nowrap}
+#stick{position:fixed;left:18px;bottom:calc(178px + env(safe-area-inset-bottom));width:112px;height:112px;border-radius:50%;background:#1d274099;border:1px solid #5a698d;touch-action:none;cursor:grab}
+#stick b{position:absolute;left:33px;top:33px;width:46px;height:46px;border-radius:50%;background:#f4f6fbcc}
+#lift{position:fixed;right:18px;bottom:calc(183px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:10px}
+#lift button{width:52px;height:46px;font-size:18px;padding:0;touch-action:none}
+@media (pointer:coarse),(max-width:700px){.keys{display:none}h1{font-size:22px}body{font-size:15px}.bar{gap:6px;flex-wrap:nowrap}.bar button{flex:1 1 auto;padding:9px 6px;font-size:14px;white-space:nowrap}.bottom{padding-left:12px;padding-right:12px}}
+#msg{position:fixed;inset:0;display:grid;place-items:center;background:#111827;text-align:center;padding:24px;transition:opacity .6s}
+#msg.gone{opacity:0;pointer-events:none}
+</style>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js"}}</script>
+</head>
+<body>
+<canvas id="c" aria-label="3D-модель села Кийлів"></canvas>
+<div id="home">Твій дім</div>
+<div class="top">
+  <div><h1>Кийлів</h1><div id="status">Завантажую графік…</div></div>
+  <div><div id="sky"></div><div id="street"></div></div>
+</div>
+<div id="stick" aria-hidden="true"><b></b></div>
+<div id="lift"><button data-lift="1" aria-label="Вище">▲</button><button data-lift="-1" aria-label="Нижче">▼</button></div>
+<div class="bottom">
+  <div class="bar">
+    <button id="tour" aria-pressed="true">🎥 Огляд</button>
+    <button id="go" hidden>🏠 Додому</button>
+    <button id="live" aria-pressed="true">Зараз</button>
+  </div>
+  <div class="line"><div id="strip"></div><input id="time" type="range" min="0" max="1439" value="0" aria-label="Час доби"></div>
+  <div class="hours"><span>0:00</span><span>6:00</span><span>12:00</span><span>18:00</span><span>24:00</span></div>
+  <div class="note"><span class="keys">Лети джойстиком або W A S D, озирайся мишею, висота: ▲ ▼ або коліщатко. </span>Світло за графіком, не реальний стан. © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>, погода <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo</a></div>
+</div>
+<div id="msg">Будую село…</div>
+<script type="module" src="app.js"></script>
+</body>
+</html>
