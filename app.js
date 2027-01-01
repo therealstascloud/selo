@@ -210,7 +210,7 @@ function build(D) {
     fragmentShader: 'uniform sampler2D map;uniform vec3 tint;varying float o;void main(){gl_FragColor=vec4(tint*.6+.22,texture2D(map,gl_PointCoord).a*o);gl_FragColor=linearToOutputTexel(gl_FragColor);}'}));
   smoke.frustumCulled = false; scene.add(smoke);
 
-  Object.assign(world, {houses: H.map(h => ({x: h.x, y: h.y, known: KINDS[h.q].length > 0 && !h.kind})), water: D.water, wood: D.wood});
+  Object.assign(world, {houses: H.map(h => ({x: h.x, y: h.y, known: KINDS[h.q].length > 0 && !h.kind, poly: h.r})), water: D.water, wood: D.wood});
 
   // дерева
   const trees = [];
@@ -359,8 +359,10 @@ $('play').onclick = async () => {
   $('play').disabled = false;
 };
 world.enter = game => { Object.assign(me, {tour: false, fly: null, vx: 0, vy: 0, vz: 0}); keys.clear(); ptr.clear(); world.game = game; U.game.value = 1; document.body.classList.add('game'); };
-world.leave = () => { world.game = null; U.game.value = U.storm.value = 0; document.body.classList.remove('game'); S.live = true; S.min = local().min; me.tour = !calm; if (calm) Object.assign(me, {x: -60, y: -330, z: 190, yaw: .1, pitch: -.42}); ui(); hud(); };
+world.leave = () => { world.game = null; world.zoom(1); U.game.value = U.storm.value = 0; document.body.classList.remove('game'); S.live = true; S.min = local().min; me.tour = !calm; if (calm) Object.assign(me, {x: -60, y: -330, z: 190, yaw: .1, pitch: -.42}); ui(); hud(); };
 world.real = () => S.emergency ? ' ' : state('2.2', local().min);   // справжній графік зараз: для подвійних очок
+world.zoom = (k, e = 1) => { const f = (camera.aspect < 1 ? 74 : 60) * k; if (Math.abs(camera.fov - f) > .05) { camera.fov = mix(camera.fov, f, e); camera.updateProjectionMatrix(); } };
+world.ray = (px, py) => { const d = new THREE.Vector3(px / innerWidth * 2 - 1, 1 - py / innerHeight * 2, .5).unproject(camera).sub(camera.position).normalize(); return {o: camera.position, d}; };
 world.project = (x, y, h) => { const v = V(x, y, h).project(camera); return v.z < 1 && Math.abs(v.x) < .96 && Math.abs(v.y) < .96 ? [(v.x + 1) / 2 * innerWidth, (1 - v.y) / 2 * innerHeight] : null; };
 Object.assign(world, {U, mix, smooth, source: SUB, clamp, calm, scene, V, seg, inPoly, box, blocked, roads, cars, stick, soft, mark: () => homeAt});
 
@@ -410,5 +412,5 @@ async function start() {
   if (/[#&]game/.test(location.hash)) $('play').click();
   setInterval(loadSchedule, 300e3); setInterval(loadWeather, 900e3); document.addEventListener('visibilitychange', () => { if (!document.hidden) { loadSchedule(); loadWeather(); } });
 }
-if (location.hostname === 'localhost') window.__v = {world, frame, pace, me, S, U, now, renderer, cars, keys};   // лише для перевірки на цьому комп'ютері
+if (/^(localhost|127\.0\.0\.1)$/.test(location.hostname)) window.__v = {world, frame, pace, me, S, U, now, renderer, cars, keys};   // лише для перевірки на цьому комп'ютері
 start().catch(e => { console.error(e); $('msg').textContent = 'Не вдалося відкрити 3D-карту. Онови сторінку або спробуй інший браузер.'; });
