@@ -13,13 +13,13 @@ export class Online {
     ws.onclose = () => { if (this.ws !== ws) return; this.ws = null; this.id = 0; this.players.clear(); this.on('state'); if (!this.want) return; if (!greeted && this.room < 4) this.room++; else this.room = 1; this.tries++; if (this.tries < 9) this.timer = setTimeout(() => this.dial(), Math.min(30e3, 800 * 2 ** this.tries)); };
   }
   take(m) {
-    const P = this.players, add = (id, n, p, h, d) => { const o = {id, n: String(n).slice(0, 16), p: p | 0, h: h | 0, d: null, to: null, at: 0}; P.set(id, o); if (d) this.move(o, d); return o; };
+    const P = this.players, add = (id, n, p, h, d, r) => { const o = {id, n: String(n).slice(0, 16), p: p | 0, h: h | 0, r: r | 0, d: null, to: null, at: 0}; P.set(id, o); if (d) this.move(o, d); return o; };
     if (m.t === 'w') { this.id = m.id; this.name = m.n; if (Number.isFinite(m.now)) this.skew = m.now - Date.now(); P.clear(); m.all.forEach(a => add(...a)); this.sent = null; this.on('state'); }
-    else if (m.t === 'j') { this.on('join', add(m.id, m.n, m.p, m.h)); this.sent = null; } else if (m.t === 'q') { const o = P.get(m.id); P.delete(m.id); this.muted.delete(m.id); if (o) this.on('left', o); }
+    else if (m.t === 'j') { this.on('join', add(m.id, m.n, m.p, m.h, null, m.r)); this.sent = null; } else if (m.t === 'q') { const o = P.get(m.id); P.delete(m.id); this.muted.delete(m.id); if (o) this.on('left', o); }
     else if (m.t === 'm') { const o = P.get(m.id); if (o) this.move(o, m.d); } else if (m.t === 'h') { const o = P.get(m.id); if (o) this.on('horn', o); }
     else if (m.t === 'c') { if (!this.muted.has(m.id)) this.on('chat', {id: m.id, n: String(m.n), s: String(m.s), mine: m.id === this.id}); } else if (m.t === 'x') this.on('no', m.why);
     else if (m.t === 's') this.on('storm', {k: m.k, done: m.done.map(n => n ? String(n) : ''), score: m.score}); else if (m.t === 'f') this.on('fixed', {id: m.id, k: m.k, i: m.i, n: String(m.n), score: m.score});
-    else if (m.t === 'g') this.on('race', {at: m.at, all: m.all}); else if (m.t === 'z') this.on('finish', {id: m.id, n: String(m.n), ms: m.ms, place: m.place}); else if (m.t === 'b') this.on('board', m.top); else if (m.t === 'y') this.on('joint', m); else if (m.t === 'v') this.on('village', m);
+    else if (m.t === 'g') this.on('race', {at: m.at, all: m.all}); else if (m.t === 'z') this.on('finish', {id: m.id, n: String(m.n), ms: m.ms, place: m.place}); else if (m.t === 'b') this.on('board', m.top); else if (m.t === 'y') this.on('joint', m); else if (m.t === 'v') this.on('village', m); else if (m.t === 'u') this.on('streets', m);
   }
   move(o, d) {   // показуємо із запізненням 0,35 с: так між двома відомими точками рух завжди плавний
     if (!Array.isArray(d)) { o.buf = []; o.d = null; return; } const [x, y, yaw, v] = d.map(Number), at = performance.now(), B = o.buf ||= [], z = B.at(-1); if (z && Math.hypot(z.x - x, z.y - y) > 60) B.length = 0; if (B.length && at - B.at(-1).at > 900) B.push({...B.at(-1), v: 0, at: at - 280}); B.push({x, y, yaw, v, at}); if (B.length > 12) B.shift(); o.d ||= {x, y, yaw, v};
