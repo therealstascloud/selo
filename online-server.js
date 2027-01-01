@@ -1,7 +1,8 @@
 // Сервер спільної гри «Аварійна бригада»: показує гравцям одне одного й передає чат.
-// Нічого не зберігає: ні повідомлень, ні імен, ні положення. IP потрібен лише як захист від засмічення.
-const ORIGINS = ['https://therealstascloud.github.io'];
-const MAX = 24, PER_IP = 4, CHAT = 120, CHAT_GAP = 2500, MUTE = 15 * 60e3, REPORTS = 3;
+// Повідомлень і положення не зберігає. Тримає лише таблицю тижня (прізвисько й рахунок) і перебіг поточної бурі.
+const ORIGINS = ['https://therealstascloud.github.io', 'http://localhost:8123'];
+const MAX = 24, PER_IP = 4, CHAT = 120, CHAT_GAP = 2500, MUTE = 15 * 60e3, REPORTS = 3, STORM_EVERY = 20 * 60e3, STORM_LONG = 5 * 60e3, NODES = 10;
+export const week = t => Math.floor((t / 864e5 + 3) / 7);   // тижні рахуємо від понеділка, UTC
 
 const num = (v, a, b) => typeof v === 'number' && Number.isFinite(v) ? Math.min(b, Math.max(a, v)) : 0;
 const plain = (s, n) => String(s ?? '').normalize('NFKC').replace(/[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u2028-\u202e\u2060-\u206f\ufeff]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, n);
@@ -17,9 +18,26 @@ export const contact = text => /(https?:|www\.|t\.me|\b[\w-]+\.(com|net|org|ua|r
 export const nick = s => { const n = plain(s, 16).replace(/[<>@#/\\:.]/g, ''); return n.length < 2 || rude(n) || contact(n) ? 'Бригада ' + (1 + Math.floor(Math.random() * 99)) : n; };
 
 export class Room {
-  constructor(ctx) { this.ctx = ctx; }
+  constructor(ctx, env) { this.ctx = ctx; this.env = env; }
+  count() { return this.ctx.getWebSockets().filter(w => w.deserializeAttachment()?.id).length; }
+  all(msg) { this.others(null, msg); }
+
+  // ---------- таблиця тижня: один окремий об'єкт на всіх
+  async table(url) {
+    const now = Date.now(), w = week(now), P = `w${w}:`, key = (url.searchParams.get('key') || '').slice(0, 40), add = Math.min(3, Math.max(0, Number(url.searchParams.get('add')) || 0)), S = this.ctx.storage;
+    if (add && key) { const old = await S.get(P + key); await S.put(P + key, [nick(url.searchParams.get('n')), (old?.[1] || 0) + add]); this.top = null; if (!old && this.clean !== w) { this.clean = w; for (const k of (await S.list({prefix: `w${w - 1}:`, limit: 500})).keys()) await S.delete(k); } return new Response('ok'); }
+    if (!this.top || now - this.topAt > 15e3 || this.topWeek !== w) { this.top = [...(await S.list({prefix: P, limit: 2000})).entries()].map(([k, v]) => [k.slice(P.length), ...v]).sort((a, b) => b[2] - a[2]); this.topAt = now; this.topWeek = w; }
+    const mine = this.top.findIndex(r => r[0] === key), rows = this.top.slice(0, 15).map(r => [r[1], r[2], r[0] === key]); if (mine >= 15) rows.push([`${mine + 1}. ${this.top[mine][1]}`, this.top[mine][2], true]); return Response.json(rows);
+  }
+  board(q) { return this.env?.ROOM ? this.env.ROOM.get(this.env.ROOM.idFromName('board')).fetch('https://board/table?' + new URLSearchParams(q)) : null; }
+
+  // ---------- спільна буря: час рахують усі однаково, сервер лише відмічає полагоджене
+  async storm(now) {
+    const k = Math.floor(now / STORM_EVERY); if (now - k * STORM_EVERY >= STORM_LONG) return null; if (!this.st) this.st = await this.ctx.storage.get('storm'); if (this.st?.k !== k) { this.st = {k, done: Array(Math.min(NODES, 3 + 2 * this.count())).fill(''), score: {}}; await this.ctx.storage.put('storm', this.st); } return this.st;
+  }
 
   async fetch(request) {
+    const at = new URL(request.url); if (at.pathname === '/table') return this.table(at);
     const all = this.ctx.getWebSockets(), ip = request.headers.get('CF-Connecting-IP') || '?';
     if (all.length >= MAX) return new Response('full', {status: 503});
     if (all.filter(w => w.deserializeAttachment()?.ip === ip).length >= PER_IP) return new Response('too many', {status: 429});
@@ -42,9 +60,9 @@ export class Room {
 
     if (m.t === 'hi' && !a.id) {
       const used = new Set(this.ctx.getWebSockets().map(w => w.deserializeAttachment()?.id)); let id = 1; while (used.has(id)) id++;
-      Object.assign(a, {id, n: nick(m.n), p: Math.floor(num(m.p, 0, 8)), h: Math.floor(num(m.h, 0, 3)), d: null});
+      Object.assign(a, {id, n: nick(m.n), p: Math.floor(num(m.p, 0, 8)), h: Math.floor(num(m.h, 0, 3)), d: null, key: /^[0-9a-f]{24}$/.test(m.k) ? m.k : '', fix: 0, race: 0, fin: 0});
       ws.serializeAttachment(a);
-      this.send(ws, {t: 'w', id, n: a.n, all: this.ctx.getWebSockets().map(w => w.deserializeAttachment()).filter(o => o?.id && o.id !== id).map(o => [o.id, o.n, o.p, o.h, o.d])});
+      this.send(ws, {t: 'w', id, n: a.n, now, all: this.ctx.getWebSockets().map(w => w.deserializeAttachment()).filter(o => o?.id && o.id !== id).map(o => [o.id, o.n, o.p, o.h, o.d])});
       this.others(ws, {t: 'j', id, n: a.n, p: a.p, h: a.h}); return;
     }
     if (!a.id) return;
@@ -57,6 +75,20 @@ export class Room {
       const text = plain(m.s, CHAT), no = why => { ws.serializeAttachment(a); this.send(ws, {t: 'x', why}); };
       if (!text) return no('empty'); if (a.mute > now) return no('mute'); if (now - a.chat < CHAT_GAP) return no('slow'); if (contact(text)) return no('contact'); if (rude(text)) { a.chat = now + 6000; return no('rude'); }
       a.chat = now; ws.serializeAttachment(a); const msg = {t: 'c', id: a.id, n: a.n, s: text}; this.others(ws, msg); this.send(ws, msg); return;
+    }
+    if (m.t === 'w') { if (now - a.fix >= 8000 && a.key) { a.fix = now; await this.board({key: a.key, n: a.n, add: 1}); } ws.serializeAttachment(a); return; }
+    if (m.t === 'b') { ws.serializeAttachment(a); const r = await this.board({key: a.key}); if (r) this.send(ws, {t: 'b', top: await r.json()}); return; }
+    if (m.t === 's') { ws.serializeAttachment(a); const s = await this.storm(now); if (s) this.send(ws, {t: 's', ...s}); return; }
+    if (m.t === 'f') {
+      const s = await this.storm(now), i = m.i; if (!s || m.k !== s.k || !Number.isInteger(i) || i < 0 || i >= s.done.length || s.done[i] || now - a.fix < 5000) { ws.serializeAttachment(a); if (s) this.send(ws, {t: 's', ...s}); return; }
+      a.fix = now; ws.serializeAttachment(a); s.done[i] = a.n; const r = s.score[a.id] ||= [a.n, 0]; r[1]++; await this.ctx.storage.put('storm', s); this.all({t: 'f', id: a.id, k: s.k, i, n: a.n, score: s.score}); if (a.key) await this.board({key: a.key, n: a.n, add: 2}); return;
+    }
+    if (m.t === 'g') {   // перегони: хто натиснув за 20 секунд до старту, ті й їдуть
+      const list = this.ctx.getWebSockets(), open = list.map(w => w.deserializeAttachment()?.race || 0).find(t => t - now > 4000); a.race = open || now + 20e3; a.fin = 0; ws.serializeAttachment(a); const crew = list.filter(w => w.deserializeAttachment()?.race === a.race), msg = {t: 'g', at: a.race, all: crew.map(w => w.deserializeAttachment()).map(o => [o.id, o.n])}; crew.forEach(w => this.send(w, msg)); return;
+    }
+    if (m.t === 'z') {
+      const ms = num(m.ms, 0, 9e5), real = now - a.race; ws.serializeAttachment(a); if (!a.race || a.fin || ms < 25e3 || Math.abs(real - ms) > 4000) return; a.fin = ms; ws.serializeAttachment(a);
+      const crew = this.ctx.getWebSockets().filter(w => w.deserializeAttachment()?.race === a.race), place = crew.filter(w => w.deserializeAttachment().fin).length; crew.forEach(w => this.send(w, {t: 'z', id: a.id, n: a.n, ms, place})); return;
     }
     if (m.t === 'r') {   // скарга: три різні адреси, і людина мовчить 15 хвилин
       ws.serializeAttachment(a); const bad = this.ctx.getWebSockets().find(w => w.deserializeAttachment()?.id === m.id), b = bad?.deserializeAttachment();
