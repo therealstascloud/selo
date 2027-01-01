@@ -19,7 +19,7 @@ export class Online {
     else if (m.t === 'm') { const o = P.get(m.id); if (o) this.move(o, m.d); } else if (m.t === 'h') { const o = P.get(m.id); if (o) this.on('horn', o); }
     else if (m.t === 'c') { if (!this.muted.has(m.id)) this.on('chat', {id: m.id, n: String(m.n), s: String(m.s), mine: m.id === this.id}); } else if (m.t === 'x') this.on('no', m.why);
     else if (m.t === 's') this.on('storm', {k: m.k, done: m.done.map(n => n ? String(n) : ''), score: m.score}); else if (m.t === 'f') this.on('fixed', {id: m.id, k: m.k, i: m.i, n: String(m.n), score: m.score});
-    else if (m.t === 'g') this.on('race', {at: m.at, all: m.all}); else if (m.t === 'z') this.on('finish', {id: m.id, n: String(m.n), ms: m.ms, place: m.place}); else if (m.t === 'b') this.on('board', m.top);
+    else if (m.t === 'g') this.on('race', {at: m.at, all: m.all}); else if (m.t === 'z') this.on('finish', {id: m.id, n: String(m.n), ms: m.ms, place: m.place}); else if (m.t === 'b') this.on('board', m.top); else if (m.t === 'y') this.on('joint', m); else if (m.t === 'v') this.on('village', m);
   }
   move(o, d) {   // показуємо із запізненням 0,35 с: так між двома відомими точками рух завжди плавний
     if (!Array.isArray(d)) { o.buf = []; o.d = null; return; } const [x, y, yaw, v] = d.map(Number), at = performance.now(), B = o.buf ||= [], z = B.at(-1); if (z && Math.hypot(z.x - x, z.y - y) > 60) B.length = 0; if (B.length && at - B.at(-1).at > 900) B.push({...B.at(-1), v: 0, at: at - 280}); B.push({x, y, yaw, v, at}); if (B.length > 12) B.shift(); o.d ||= {x, y, yaw, v};
