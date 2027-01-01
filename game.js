@@ -6,11 +6,11 @@ import {dayNow, easter, feastOf, FEASTS, FRUIT, SKIES, PROJECTS, progress, model
 
 const $ = id => document.getElementById(id), {U, mix, clamp, scene, V, seg, roads, blocked} = world;
 const SEASON = world.season, FEAST = feastOf(dayNow()), FR = FRUIT[FEAST === 'easter' ? 'easter' : SEASON], big = t => t[0].toUpperCase() + t.slice(1);
-const KEY = 'selo-brigade', START = {coins: 0, shift: 1, motor: 0, tyres: 0, tools: 0, heat: 0, pump: 0, gun: 0, drones: 0, fires: 0, hungry: true, armor: 0, tank: 0, lights: 0, nose: 0, bark: 0, luck: 0, xp: -1, medals: [], storms: 0, gifts: 0, politeDone: 0, duels: 0, meals: 0, streakBest: 0, legend: false, nick: '', online: false, veil: null, at: 0, key: '', raceBest: 0, joints: 0, gave: 0, chests: 0, sum: 0, feast: '', coopFixes: 0, coopWins: 0, races: 0, cats: 0, fixed: 0, sound: true, shelter: [], own: ['paint0', 'light0', 'hat0'], look: {paint: 0, light: 0, hat: 0, garland: false}, daily: null, best: 0};
+const KEY = 'selo-brigade', START = {coins: 0, shift: 1, motor: 0, tyres: 0, tools: 0, heat: 0, pump: 0, gun: 0, drones: 0, fires: 0, hungry: true, armor: 0, tank: 0, lights: 0, nose: 0, bark: 0, luck: 0, xp: -1, medals: [], storms: 0, gifts: 0, politeDone: 0, meals: 0, streakBest: 0, legend: false, nick: '', online: false, veil: null, at: 0, key: '', raceBest: 0, joints: 0, gave: 0, chests: 0, sum: 0, feast: '', coopFixes: 0, coopWins: 0, races: 0, cats: 0, fixed: 0, sound: true, shelter: [], own: ['paint0', 'light0', 'hat0'], look: {paint: 0, light: 0, hat: 0, garland: false}, daily: null, best: 0};
 const any = a => a[Math.floor(Math.random() * a.length)], turn = a => Math.atan2(Math.sin(a), Math.cos(a));
 let save = {...START};
 try { save = {...START, ...JSON.parse(localStorage.getItem(KEY) || '{}')}; } catch {}
-if (save.xp < 0) save.xp = save.fixed * 12 + save.drones * 15 + (save.shift - 1) * 30; save.medals = Array.isArray(save.medals) ? save.medals : [];
+if (save.xp < 0) save.xp = save.fixed * 12 + save.drones * 15 + (save.shift - 1) * 30; save.medals = (Array.isArray(save.medals) ? save.medals : []).filter(m => m !== 'duel');
 save.look = {...START.look, ...save.look}; save.own = Array.isArray(save.own) ? save.own : [...START.own]; save.shelter = Array.isArray(save.shelter) ? save.shelter : [];
 const store = () => { save.at = Date.now(); try { localStorage.setItem(KEY, JSON.stringify(save)); } catch {} clearTimeout(cloudTimer); cloudTimer = setTimeout(cloudSave, 2500); };
 // Прогрес зберігаємо ще й у хмарі Telegram: новий телефон чи очищення не зітруть його
@@ -272,7 +272,7 @@ const stormNow = () => { const t = net.now(), k = Math.floor(t / STORM.every), p
 const JOINT = {every: 5 * 60e3, long: 4 * 60e3}, TROUBLE = ['Зламана опора', 'Дерево на дорозі', 'Велика аварія']; let joint = null, jointMine = {k: 0, n: 0}, jointDone = 0, jointAt = 0;
 const jointNow = () => { const t = net.now(), k = Math.floor(t / JOINT.every), p = t - k * JOINT.every; return {k, on: k % 4 !== 0 && p < JOINT.long, left: JOINT.long - p}; };   // кожна четверта п'ятихвилинка: спільна буря
 function syncJoint(dt) {   // спільний виклик додається до звичайної зміни й нікого не змушує
-  if ((jointAt -= dt) > 0) return; jointAt = .5; if (!G || G.over || paused) return; const s = jointNow(), j = G.jobs.find(j => j.joint), plain = net.live && !G.menu && !G.free && !G.duel && !G.coop && !G.race && !G.storm;
+  if ((jointAt -= dt) > 0) return; jointAt = .5; if (!G || G.over || paused) return; const s = jointNow(), j = G.jobs.find(j => j.joint), plain = net.live && !G.menu && !G.free && !G.coop && !G.race && !G.storm;
   if (j) { if (!s.on || j.joint !== s.k || !net.live) jointEnd(j, false); return; }
   if (!plain || !s.on || s.left < 40e3 || jointDone === s.k || !net.players.size || G.left + G.jobs.length < 1 || !places.some(p => !p.job)) return;
   joint = null; net.say('y', {q: 1}); addJob(true, {s: coopNodes[(s.k * 7 + 3) % coopNodes.length], kind: 'joint', mine: false, joint: s.k}); toast('🤝', 'Спільний виклик', 'Поруч удвох лагодиться вдвічі швидше'); 
@@ -366,13 +366,13 @@ const UP = {motor: ['🏎 Мотор', 'швидша машина'], tyres: ['�
 const car = {x: 0, y: 0, yaw: 0, dir: 0, v: 0, shake: 0, lift: 0}, view = {yaw: 0}, keys = new Set();
 let G = null, paused = true, bot = false, volt = {t: 0, wait: 0}, held = {turbo: false};
 const say = (text, force) => { if (!force && (volt.t > 0 || volt.wait > 0)) return; volt = {t: clamp(text.length * .065, 2, 4.5), wait: 8}; $('gVolt').lastElementChild.textContent = text; $('gVolt').classList.add('on'); if (force || Math.random() < .4) SND.bark(); };
-const double = () => !G?.duel && world.real() === '-' ? 2 : 1;
+const double = () => world.real() === '-' ? 2 : 1;
 const darkNow = () => world.real() === '-'; let lightAt = 0;
 function light(dt) {   // графік змінився посеред зміни
-  if ((lightAt -= dt) > 0 || !G || G.over) return; lightAt = 2; const d = darkNow(); if (G.storm || G.duel || G.race || G.free || G.dim === d) return; G.dim = d; G.lit = []; U.cut.value.forEach(c => c.z = 0); U.storm.value = d ? 1 : 0; if (!G.menu) say(d ? 'За графіком світло вимкнули! Монети ×2' : 'За графіком світло повернулося!', true); else if ($('mGo') && !$('mLater')) menu();
+  if ((lightAt -= dt) > 0 || !G || G.over) return; lightAt = 2; const d = darkNow(); if (G.storm || G.race || G.free || G.dim === d) return; G.dim = d; G.lit = []; U.cut.value.forEach(c => c.z = 0); U.storm.value = d ? 1 : 0; if (!G.menu) say(d ? 'За графіком світло вимкнули! Монети ×2' : 'За графіком світло повернулося!', true); else if ($('mGo') && !$('mLater')) menu();
 }
-const level = () => G?.duel ? G.duel.level : save.shift;
-const gear = k => G?.race ? 3 : G?.duel ? 2 : save[k];   // у дуелі машини однакові
+const level = () => save.shift;
+const gear = k => G?.race ? 3 : save[k];
 const gain = n => { save.coins += n; if (G) G.earned += n; };
 
 // складність росте повільніше після 12-ї зміни, щоб і сота була чесною
@@ -388,13 +388,13 @@ const MEDALS = [
   ['c5', '🐈', 'Котячий друг', 'Врятуй 5 котів', () => save.cats >= 5, 30], ['c24', '🐾', 'Повний притулок', 'Врятуй 24 коти', () => save.cats >= 24, 200], ['m10', '🥫', 'Шеф-кухар', 'Нагодуй котів 10 разів', () => save.meals >= 10, 80],
   ['f5', '🧯', 'Вогнеборець', 'Загаси 5 пожеж', () => save.fires >= 5, 40], ['f40', '🚒', 'Гроза вогню', 'Загаси 40 пожеж', () => save.fires >= 40, 200], ['d1', '🎯', 'Чисте небо', 'Збий перший шахед', () => save.drones >= 1, 30], ['d15', '🛡', 'Щит Кийлова', 'Збий 15 шахедів', () => save.drones >= 15, 120], ['d60', '🦅', 'Небесна варта', 'Збий 60 шахедів', () => save.drones >= 60, 400],
   ['g10', '📦', 'Надійна доставка', 'Довези 10 вантажів цілими', () => save.gifts >= 10, 80], ['p10', '🪿', 'Гусяча дипломатія', '10 змін без образ', () => save.politeDone >= 10, 100], ['t3', '📅', 'Три дні поспіль', 'Виконай завдання дня 3 дні поспіль', () => save.streakBest >= 3, 60], ['t7', '🗓', 'Залізний тиждень', 'Виконай завдання дня 7 днів поспіль', () => save.streakBest >= 7, 200],
-  ['co1', '🌩', 'Разом сильніші', 'Переможіть спільну бурю', () => save.coopWins >= 1, 80], ['co20', '🤝', 'Душа компанії', 'Полагодь 20 вузлів у спільних бурях', () => save.coopFixes >= 20, 150], ['joint1', '🫂', 'Плече до плеча', 'Полагодь спільний виклик', () => save.joints >= 1, 50], ['joint15', '🦾', 'Надійний напарник', 'Полагодь 15 спільних викликів', () => save.joints >= 15, 200], ['brick', '🧱', 'Перша цеглина', 'Вклади 100 монет у відбудову', () => save.gave >= 100, 30], ['build', '🏗', 'Будівничий Кийлова', 'Вклади 1500 монет у відбудову', () => save.gave >= 1500, 200], ['chest', '🎁', 'Скарбничка', 'Відкрий 7 скринь дня', () => save.chests >= 7, 150], ['race', '🏁', 'Перший фініш', 'Закінчи перегони', () => save.races >= 1, 40], ['duel', '⚔️', 'Дуелянт', 'Закінчи дуель', () => save.duels > 0, 30], ['up1', '🧰', 'Тюнінг', 'Прокачай щось до максимуму', () => [...Object.keys(UP), ...Object.keys(PET)].some(k => save[k] >= 5), 80], ['upall', '👑', 'Мрія механіка', 'Прокачай усе до максимуму', () => [...Object.keys(UP), ...Object.keys(PET)].every(k => save[k] >= 5), 600], ['look', '🎨', 'Стиляга', 'Купи 5 прикрас', () => save.own.length >= 8, 60]];
+  ['co1', '🌩', 'Разом сильніші', 'Переможіть спільну бурю', () => save.coopWins >= 1, 80], ['co20', '🤝', 'Душа компанії', 'Полагодь 20 вузлів у спільних бурях', () => save.coopFixes >= 20, 150], ['joint1', '🫂', 'Плече до плеча', 'Полагодь спільний виклик', () => save.joints >= 1, 50], ['joint15', '🦾', 'Надійний напарник', 'Полагодь 15 спільних викликів', () => save.joints >= 15, 200], ['brick', '🧱', 'Перша цеглина', 'Вклади 100 монет у відбудову', () => save.gave >= 100, 30], ['build', '🏗', 'Будівничий Кийлова', 'Вклади 1500 монет у відбудову', () => save.gave >= 1500, 200], ['chest', '🎁', 'Скарбничка', 'Відкрий 7 скринь дня', () => save.chests >= 7, 150], ['race', '🏁', 'Перший фініш', 'Закінчи перегони', () => save.races >= 1, 40], ['up1', '🧰', 'Тюнінг', 'Прокачай щось до максимуму', () => [...Object.keys(UP), ...Object.keys(PET)].some(k => save[k] >= 5), 80], ['upall', '👑', 'Мрія механіка', 'Прокачай усе до максимуму', () => [...Object.keys(UP), ...Object.keys(PET)].every(k => save[k] >= 5), 600], ['look', '🎨', 'Стиляга', 'Купи 5 прикрас', () => save.own.length >= 8, 60]];
 const toasts = []; let toastAt = 0;
 const toast = (icon, name, text) => toasts.push([icon, name, text]);
-function callStorm() { const s = net.live && stormNow(), show = s && s.on && G && !G.coop && !G.race && !G.duel && !G.menu && !G.repair && !G.scope && !G.near && shared?.k !== -s.k && save.fixed > 0; $('gStorm').classList.toggle('on', !!show); if (show) set($('gStorm'), `🌩 Спільна буря · ${clock(s.left)}`); }
+function callStorm() { const s = net.live && stormNow(), show = s && s.on && G && !G.coop && !G.race && !G.menu && !G.repair && !G.scope && !G.near && shared?.k !== -s.k && save.fixed > 0; $('gStorm').classList.toggle('on', !!show); if (show) set($('gStorm'), `🌩 Спільна буря · ${clock(s.left)}`); }
 function toastView(dt) { const e = $('gToast'); if (toastAt > 0) { if ((toastAt -= dt) <= 0) e.classList.remove('on'); return; } if (toastAt > -.35) { toastAt -= dt; return; } const t = toasts.shift(); if (!t) return; const [a, b, c] = e.children; a.textContent = t[0]; b.textContent = t[1]; c.textContent = t[2]; e.classList.add('on'); toastAt = 3; SND.win(); }
-function medals() { const got = MEDALS.filter(([id, , , , ok]) => !save.medals.includes(id) && ok()); if (!got.length) return; const pay = got.reduce((n, m) => n + m[5], 0); save.medals.push(...got.map(m => m[0])); save.coins += pay; if (got.length > 2) toast('🏅', `Нові очівки: ${got.length}`, `+${pay} монет`); else got.forEach(([, icon, name, , , p]) => toast(icon, name, p ? `Очівка! +${p} монет` : 'Очівка!')); }
-function learn(n) { if (G?.duel) return; const was = rank(); save.xp += n; const r = rank(); if (r > was) { save.coins += r * 10; toast('⭐', `Рівень ${r}`, `${title(r)} · +${r * 10} монет`); } medals(); }
+function medals() { save.medals = save.medals.filter(m => m !== 'duel'); const got = MEDALS.filter(([id, , , , ok]) => !save.medals.includes(id) && ok()); if (!got.length) return; const pay = got.reduce((n, m) => n + m[5], 0); save.medals.push(...got.map(m => m[0])); save.coins += pay; if (got.length > 2) toast('🏅', `Нові очівки: ${got.length}`, `+${pay} монет`); else got.forEach(([, icon, name, , , p]) => toast(icon, name, p ? `Очівка! +${p} монет` : 'Очівка!')); }
+function learn(n) { const was = rank(); save.xp += n; const r = rank(); if (r > was) { save.coins += r * 10; toast('⭐', `Рівень ${r}`, `${title(r)} · +${r * 10} монет`); } medals(); }
 
 // щоденне завдання
 const TASKS = {cats: ['Зніми зі стовпів котів', 2], fix: ['Полагодь лінії', 6], polite: ['Закрий зміну, не образивши гусей', 1], fruit: [`Збери ${FR[1]}`, 20], clean: ['Полагодь без промахів', 4], horn: ['Розжени гусей гудком', 3], gift: ['Довези вантаж неушкодженим', 1], fire: ['Загаси пожежі', 2], drone: ['Збий шахед', 1]};
@@ -409,7 +409,7 @@ function daily() {
 }
 const prize = (d, first = !d.done) => first ? 30 + 10 * Math.min(d.streak, 7) : 25, chest = d => 60 + 10 * Math.min(d.streak, 7);
 function task(id, n = 1) {
-  const d = daily(), t = d.list.find(t => t.id === id); if (!t || t.done || G?.duel) return; t.got = Math.min(TASKS[id][1], t.got + n); if (t.got < TASKS[id][1]) return store();
+  const d = daily(), t = d.list.find(t => t.id === id); if (!t || t.done) return; t.got = Math.min(TASKS[id][1], t.got + n); if (t.got < TASKS[id][1]) return store();
   const p = prize(d); t.done = true; if (!d.done) { d.done = true; d.streak++; save.streakBest = Math.max(save.streakBest, d.streak); } gain(p); toast('✅', TASKS[id][0], `Завдання дня! +${p} монет`);
   if (d.list.every(t => t.done) && !d.chest) { const c = chest(d); d.chest = true; save.chests++; gain(c); toast('🎁', 'Скриня дня!', `Усі три завдання: +${c} монет`); } medals(); store();
 }
@@ -417,17 +417,17 @@ function todayCard() {
   const d = daily(); card(`${corner(1)}<h2>🎁 Завдання дня</h2><div class="quests">${d.list.map(t => `<div class="${t.done ? 'ok' : ''}"><span>${t.done ? '✅ ' : ''}${TASKS[t.id][0]}</span><b>${t.got}/${TASKS[t.id][1]}</b><i><u style="width:${t.got / TASKS[t.id][1] * 100}%"></u></i></div>`).join('')}</div><p class="chestline">${d.chest ? '🎁 Скриню відкрито! Завтра буде нова.' : `🎁 Скриня за всі три: <b>+${chest(d)}</b>`}</p><p class="small">${'🔥'.repeat(Math.min(d.streak, 7))}${'▫️'.repeat(Math.max(0, 7 - d.streak))} ${d.streak ? `${d.streak} дн. поспіль` : 'Щодня хоч одне, і нагорода росте'}</p>`, [['Поїхали!', () => go()]], 'low'); wire(todayCard, menu);
 }
 
-// план зміни: виклики відомі наперед, тому в дуелі вони однакові для обох
+// план зміни: виклики відомі наперед
 function dice(s) { return () => ((s = s * 16807 % 2147483647) - 1) / 2147483646; }
 const between = (D, r) => Math.min(D[r.e.a] + r.t * r.e.l, D[r.e.b] + (1 - r.t) * r.e.l);
 
-function makePlan(n, R, from, duel) {
-  const out = [], home = duel ? null : world.mark(), count = duel ? 5 : Math.min(3 + n, 10), reach = Math.min(380 + n * 45, 850), at = home && R() < .6 ? 1 + Math.floor(R() * (count - 1)) : -1;
+function makePlan(n, R, from) {
+  const out = [], home = world.mark(), count = Math.min(3 + n, 10), reach = Math.min(380 + n * 45, 850), at = home && R() < .6 ? 1 + Math.floor(R() * (count - 1)) : -1;
   for (let i = 0; i < count; i++) {
     const D = field(from), last = out.slice(-3).map(o => o.s.r), good = spots.filter(({r}) => { const d = between(D, r); return d > 170 && d < reach && last.every(q => Math.hypot(q.x - r.x, q.y - r.y) > 200); });
     let s = good.length ? good[Math.floor(R() * good.length)] : spots.reduce((a, b) => Math.abs(between(D, a.r) - 450) <= Math.abs(between(D, b.r) - 450) ? a : b), mine = false; const k = R();
     if (i === at) { const r = road(home.x, home.y, true), d = r && between(D, r); if (r && d > 170 && d < 1300) { s = {h: home, r}; mine = true; } }
-    const C = CHAPTERS[chapter(n)], twist = !duel && C[1] && R() < .24 ? C[1] : null;
+    const C = CHAPTERS[chapter(n)], twist = C[1] && R() < .24 ? C[1] : null;
     out.push({s, mine, kind: mine ? 'line' : twist ? twist : k < .2 ? 'cat' : k < .34 && n > 1 ? 'gift' : k < .54 && n > 1 ? 'fire' : k < .68 && n > 1 ? 'tree' : k < .78 && n > 2 ? 'box' : 'line'}); from = s.r;
   }
   return out;
@@ -441,11 +441,11 @@ function foodPlan(s, h) {   // крамниця недалеко, потім н�
   const D = field(s), shop = spots.reduce((a, b) => Math.abs(between(D, a.r) - 420) <= Math.abs(between(D, b.r) - 420) ? a : b); return [{s: shop, kind: 'food', mine: false}, {s: {h, r: s}, kind: 'bowl', mine: false}];
 }
 function newShift(mode = {}) {
-  const coop = !!mode.coop, rc = mode.race || null, duel = mode.duel || null, n = duel ? duel.level : save.shift, storm = coop || !rc && !duel && !mode.menu && !mode.free && n % 5 === 0, home = duel || save.online && !mode.menu && !mode.free ? null : world.mark(), q = mode.see ? (i => ({x: plots[i].rx, y: plots[i].ry}))(Math.min(progress(village.sum).done, plots.length - 1)) : rc ? raceRoute().from : coop ? START_AT : home || (mode.free ? spots[Math.floor(spots.length / 2)].h : START_AT);
-  G = {jobs: [], plan: [], left: 0, total: 0, hearts: 3, nitro: .4, earned: 0, cats: 0, fixed: 0, points: 0, scope: null, drone: null, drones: storm || rc || duel || mode.menu || mode.free || n < 2 || (n % 7 === 6 || CHAPTERS[chapter(n)][2] === 'fog' && n % 2) ? 0 : (n > 8 ? 3 : n > 4 ? 2 : 1) + (CHAPTERS[chapter(n)][3] || 0), nextDrone: 22 + Math.random() * 16, geeseHit: 0, next: 0, pick: null, near: null, repair: null, t: 0, path: null, tick: 0, over: false, geese: [], fruit: [], lit: [], storm, duel, dim: storm || darkNow() && !duel && !rc && !mode.free, see: !!mode.see, dawn: !storm && !rc && !duel && n % 4 === 3, menu: !!mode.menu, free: !!mode.free, coop, race: rc, hints: {}, weather: storm ? 'storm' : rc ? 'clear' : !duel && n % 4 === 3 ? n % 8 === 3 ? 'clear' : 'snow' : !duel && CHAPTERS[chapter(n)][2] && n % 2 ? CHAPTERS[chapter(n)][2] : duel ? 'snow' : ['snow', 'clear', 'rain', 'snow', 'storm', 'fog', 'clear'][(n - 1) % 7]};
+  const coop = !!mode.coop, rc = mode.race || null, n = save.shift, storm = coop || !rc && !mode.menu && !mode.free && n % 5 === 0, home = save.online && !mode.menu && !mode.free ? null : world.mark(), q = mode.see ? (i => ({x: plots[i].rx, y: plots[i].ry}))(Math.min(progress(village.sum).done, plots.length - 1)) : rc ? raceRoute().from : coop ? START_AT : home || (mode.free ? spots[Math.floor(spots.length / 2)].h : START_AT);
+  G = {jobs: [], plan: [], left: 0, total: 0, hearts: 3, nitro: .4, earned: 0, cats: 0, fixed: 0, points: 0, scope: null, drone: null, drones: storm || rc || mode.menu || mode.free || n < 2 || (n % 7 === 6 || CHAPTERS[chapter(n)][2] === 'fog' && n % 2) ? 0 : (n > 8 ? 3 : n > 4 ? 2 : 1) + (CHAPTERS[chapter(n)][3] || 0), nextDrone: 22 + Math.random() * 16, geeseHit: 0, next: 0, pick: null, near: null, repair: null, t: 0, path: null, tick: 0, over: false, geese: [], fruit: [], lit: [], storm, dim: storm || darkNow() && !rc && !mode.free, see: !!mode.see, dawn: !storm && !rc && n % 4 === 3, menu: !!mode.menu, free: !!mode.free, coop, race: rc, hints: {}, weather: storm ? 'storm' : rc ? 'clear' : n % 4 === 3 ? n % 8 === 3 ? 'clear' : 'snow' : CHAPTERS[chapter(n)][2] && n % 2 ? CHAPTERS[chapter(n)][2] : ['snow', 'clear', 'rain', 'snow', 'storm', 'fog', 'clear'][(n - 1) % 7]};
   const s = mode.menu && openRoad(q) || road(q.x, q.y, true) || {x: nodes[edges[0].a].x, y: nodes[edges[0].a].y, e: edges[0], t: 0}, a = nodes[s.e.a], b = nodes[s.e.b];
   Object.assign(car, {x: s.x, y: s.y, yaw: Math.atan2(b.x - a.x, b.y - a.y), v: 0, shake: 0}); car.dir = view.yaw = car.yaw; G.safe = [s.x, s.y];
-  if (!G.menu && !G.free && !coop && !rc) G.plan = storm ? stormPlan() : makePlan(n, duel ? dice(duel.seed) : Math.random, s, !!duel); if (mode.feed && s.e.main) G.plan = foodPlan(s, {x: q.x, y: q.y}); bowl.visible = false; G.left = G.total = G.plan.length;
+  if (!G.menu && !G.free && !coop && !rc) G.plan = storm ? stormPlan() : makePlan(n, Math.random, s); if (mode.feed && s.e.main) G.plan = foodPlan(s, {x: q.x, y: q.y}); bowl.visible = false; G.left = G.total = G.plan.length;
   places.forEach(p => { p.job = null; p.g.visible = p.fire.visible = false; p.pin.style.display = 'none'; }); drone.visible = boom.visible = false; closeScope(); cheer = 0; crowd.forEach(g => g.visible = false); markAt = null; marks.n = -1; trail.geometry.attributes.position.array.fill(0); trail.geometry.attributes.position.needsUpdate = true; U.cut.value.forEach(c => c.z = 0); U.storm.value = G.dim ? 1 : 0; held.turbo = false; keys.clear(); dress(); settle(); drawRoute([]); endRepairView(); volt = {t: 0, wait: 0}; $('gVolt').classList.remove('on');
   for (let i = 0; i < 30; i++) G.fruit.push(dropFruit(40)); flock(); jobsView();
   if (rc) { const e = raceRoute(), D = field(e.end.r), t = route({spot: e.end.r, D, x: e.end.r.x, y: e.end.r.y}, car.x, car.y).pts.find(p => Math.hypot(p[0] - car.x, p[1] - car.y) > 3) || [car.x, car.y + 1]; car.yaw = car.dir = view.yaw = Math.atan2(t[0] - car.x, t[1] - car.y); const side = (rc.lane % 2 ? 1 : -1) * 1.5, back = Math.floor(rc.lane / 2) * 6; car.x += Math.cos(car.yaw) * side - Math.sin(car.yaw) * back; car.y += -Math.sin(car.yaw) * side - Math.cos(car.yaw) * back; G.nitro = .6; addJob(true, {s: e.end, kind: 'hub', mine: false}); G.pick.name = 'Фініш'; G.jobs[0].name = 'Фініш'; jobsView(); say('Перегони від підстанції! Готуйся', true); }
@@ -468,7 +468,7 @@ function flock() {
   G.geese = Array.from({length: 7}, () => ({x: c[0] + (Math.random() - .5) * 6, y: c[1] + (Math.random() - .5) * 6, a: Math.random() * 6.28, run: 0, hop: 0})); G.flock = {x: c[0], y: c[1], done: false};
 }
 function addJob(quiet, extra) {
-  const free = places.find(p => !p.job); if (!free || !extra && G.left <= 0) return; const n = level(), {s: {h, r}, kind: want, mine} = extra || G.plan[G.total - G.left], flames = want === 'fire' ? ignite(h, r, n) : null, kind = flames && !G.duel && clearView({flames, hx: h.x, hy: h.y}).bad ? 'line' : want, gift = kind === 'gift', food = kind === 'food' || kind === 'bowl', off = r.e.w / 2 + 1.7;
+  const free = places.find(p => !p.job); if (!free || !extra && G.left <= 0) return; const n = level(), {s: {h, r}, kind: want, mine} = extra || G.plan[G.total - G.left], flames = want === 'fire' ? ignite(h, r, n) : null, kind = flames && clearView({flames, hx: h.x, hy: h.y}).bad ? 'line' : want, gift = kind === 'gift', food = kind === 'food' || kind === 'bowl', off = r.e.w / 2 + 1.7;
   const l = Math.hypot(h.x - r.x, h.y - r.y) || 1, job = {kind, mine, name: mine ? 'Твій дім' : kind === 'food' ? 'Крамниця' : kind === 'bowl' ? 'Притулок' : kind === 'hub' && !extra && G.left === G.total ? 'Підстанція' : r.e.name.replace(/\s*вулиця\s*/i, ''), x: r.x + (h.x - r.x) / l * off, y: r.y + (h.y - r.y) / l * off, hx: h.x, hy: h.y, spot: r, r: 0, R: KINDS[kind][3], cargo: 100, node: extra?.node}; if (kind === 'fire') job.flames = flames; if (extra?.node === 0) job.name = 'Підстанція';
   job.D = field(r); const len = route(job, car.x, car.y).len; job.full = (len / 8.5 + 24) * (G.storm ? 1.15 : Math.max(.68, 1.3 - hard() * .045)) * (1 + gear('heat') * .1) * (kind === 'box' ? 1.1 : 1) + G.jobs.length * 14; job.time = job.full;
   free.job = job; free.g.position.copy(V(job.x, job.y)); free.g.rotation.y = -Math.atan2(nodes[r.e.b].x - nodes[r.e.a].x, nodes[r.e.b].y - nodes[r.e.a].y); free.g.visible = free.beam.visible = true; free.cat.visible = kind === 'cat'; job.calm = food || !!extra; job.joint = extra?.joint || 0; free.pole.visible = !gift && !food && kind !== 'fire'; free.fire.visible = kind === 'fire'; free.beam.material.color.set(gift || food ? 0x6fe08f : kind === 'fire' ? 0xff5a3c : kind === 'hub' ? 0x8fc7ff : kind === 'joint' ? 0xc08bff : 0xffb13d);
@@ -480,10 +480,29 @@ function drop(job) { G.jobs.splice(G.jobs.indexOf(job), 1); if (G.near === job) 
 const hurt = (n0) => { const n = Math.round(n0 * (1 - gear('armor') * .15)); for (const j of G.jobs) if (j.kind === 'gift' && j.cargo > 0) { j.cargo = Math.max(0, j.cargo - n); say(any(['Обережно, вантаж!', 'Щось дзенькнуло в кузові…']), true); } };
 
 // ---------- ремонт ----------
-function beginRepair() { if (paused || !G?.near || G.repair || G.scope) return; car.v = 0; held.turbo = false; if (G.near.kind === 'gift' || G.near.calm && !G.coop && !G.near.joint) return done(G.near); if (G.near.kind === 'fire') return openScope('water', G.near); G.repair = {job: G.near, slips: 0, hits: Math.max(2, KINDS[G.near.kind][1] - (gear('tools') > 2 ? 1 : 0)), got: 0, p: 0, way: 1, lock: .25}; zone(); $('gWhat').textContent = KINDS[G.near.kind][0]; $('gRepair').classList.add('on'); $('gRepair').classList.toggle('pal', !!G.near.joint); if (G.near.joint) jointView(); if (G.near.kind === 'cat') SND.meow(); }
+function beginRepair() { if (paused || !G?.near || G.repair || G.scope) return; car.v = 0; held.turbo = false; if (G.near.kind === 'gift' || G.near.calm && !G.coop && !G.near.joint) return done(G.near); if (G.near.kind === 'fire') return openScope('water', G.near); G.repair = {job: G.near, slips: 0, hits: Math.max(2, KINDS[G.near.kind][1] - (gear('tools') > 2 ? 1 : 0)), got: 0, p: 0, way: 1, lock: .25}; const mem = /^(line|box)$/.test(G.near.kind) && !G.race; $('gRepair').classList.toggle('mem', mem); if (mem) return recall(); zone(); $('gWhat').textContent = KINDS[G.near.kind][0]; $('gRepair').classList.add('on'); $('gRepair').classList.toggle('pal', !!G.near.joint); if (G.near.joint) jointView(); if (G.near.kind === 'cat') SND.meow(); }
 function zone() { const R = G.repair, w = clamp(.2 + gear('tools') * .035 - hard() * .006, .13, .4); R.w = w; R.at = Math.random() * (1 - w); const [z] = $('gRepair').querySelector('.track').children; z.style.left = R.at * 100 + '%'; z.style.width = w * 100 + '%'; if (!R.job.joint) $('gDots').textContent = '⚡'.repeat(R.got) + '▫️'.repeat(R.hits - R.got); }
+// ---------- електрика: запам'ятай, де спалахнули блискавки
+let lastSet = '';
+function recall() {   // 12 блискавок, щоразу інші місця; що далі зміна, то більше
+  const R = G.repair, n = hard() < 6 ? 4 : hard() < 11 ? 5 : 6; let set; do set = Array.from({length: 12}, (_, i) => [Math.random(), i]).sort((a, b) => a[0] - b[0]).slice(0, n).map(x => x[1]); while ([...set].sort().join() === lastSet); lastSet = [...set].sort().join();
+  R.mem = {set, found: [], wrong: [], t: 0, show: 3 + gear('tools') * .15, misses: 0, bot: 0}; $('gWhat').textContent = KINDS[R.job.kind][0]; $('gRepair').classList.add('on'); $('gRepair').classList.remove('pal'); memView();
+}
+function memView() {
+  const m = G.repair.mem, up = m.t < m.show + .1 * m.set.length, lit = up ? m.set.filter((_, k) => m.t > k * .1) : m.found, key = [up, lit, m.wrong].join('|'); if (m.key === key) return; m.key = key; if (up && lit.length && m.seen !== lit.length) { m.seen = lit.length; note(500 + lit.length * 90, 560 + lit.length * 90, .07, 'triangle', .08); }
+  [...$('gMem').children].forEach((c, i) => c.className = lit.includes(i) ? 'lit' : m.wrong.includes(i) ? 'no' : ''); $('gMem').classList.toggle('ask', !up); $('gTip').textContent = up ? 'Запам’ятай, де світяться' : `Де були блискавки? ${m.found.length} із ${m.set.length}`;
+}
+function guess(i) {
+  const R = G?.repair, m = R?.mem; if (!m || paused || R.lock > 0 || !$('gMem').classList.contains('ask') || m.found.includes(i) || m.wrong.includes(i)) return;
+  if (m.set.includes(i)) { m.found.push(i); SND.hit(); buzz(); memView(); if (m.found.length === m.set.length) { m.won = .35; R.lock = 9; } return; }
+  m.wrong.push(i); R.slips++; SND.miss(); buzz(true); R.job.time = Math.max(.5, R.job.time - R.job.full * .04); $('gRepair').classList.add('bad'); setTimeout(() => $('gRepair').classList.remove('bad'), 300); memView(); if (++m.misses > 2) { say('Забулось? Дивись, ось нові!'); m.again = .7; R.lock = .8; } else say(any(['Бзз! Не тут!', 'Ні, поруч десь…', 'Мене аж струмом смикнуло!']));
+}
+function memStep(dt) {
+  const R = G.repair, m = R.mem; m.t += dt; if (m.won && (m.won -= dt) <= 0) return done(R.job, R.slips); if (m.again && (m.again -= dt) <= 0) return recall(); memView();
+  if (bot && $('gMem').classList.contains('ask') && R.lock < 0 && (m.bot += dt) > (bot === 'slow' ? .9 : .5)) { m.bot = 0; const left = m.set.filter(i => !m.found.includes(i)); guess(Math.random() < .08 ? Math.random() * 12 | 0 : left[0]); }
+}
 function strike() {
-  const R = G?.repair; if (!R || paused || R.lock > 0) return;
+  const R = G?.repair; if (!R || R.mem || paused || R.lock > 0) return;
   if (R.p >= R.at - .012 && R.p <= R.at + R.w + .012) { R.got++; SND.hit(); buzz(); if (R.job.joint) { net.say('y', {k: R.job.joint}); zone(); R.lock = .28; return; } if (R.got >= R.hits) return done(R.job, R.slips); zone(); R.lock = .12; }
   else { SND.miss(); buzz(true); R.slips++; R.lock = .45; R.job.time = Math.max(.5, R.job.time - R.job.full * .05); $('gRepair').classList.add('bad'); setTimeout(() => $('gRepair').classList.remove('bad'), 300); say(any(['Бзз! Не туди!', 'Обережно, пальці!', 'Мене аж струмом смикнуло!'])); }
 }
@@ -496,12 +515,12 @@ function done(job, slips = 0) {
     bowl.visible = true; bowl.position.copy(V(at.x, at.y)); cats.forEach((c, i) => { const a = i * 2.4, r = 1.5 + (i % 3) * .75; c.go = {x: at.x + Math.cos(a) * r, y: at.y + Math.sin(a) * r, cx: at.x, cy: at.y}; }); SND.meow(); SND.win();
     const pay = save.hungry ? (10 + 3 * cats.length) * double() : 0; save.hungry = false; if (pay) { gain(pay); save.meals++; medals(); } store(); return say(pay ? `Мур-р-р! Усі ситі, +${pay} монет` : 'Вони вже їли, але хто ж відмовиться від добавки', true);
   }
-  const gift = job.kind === 'gift', base = Math.round((KINDS[job.kind][2] + 12 * (job.calm ? .6 : job.time / job.full) + (job.mine ? 10 : 0)) * (gift ? .2 + 1.3 * job.cargo / 100 : 1)), pay = Math.round(base * double() * (G.duel ? 1 : 1 + save.luck * .08)); endRepair(); gain(pay); G.points += base; G.fixed++; save.fixed++;
+  const gift = job.kind === 'gift', base = Math.round((KINDS[job.kind][2] + 12 * (job.calm ? .6 : job.time / job.full) + (job.mine ? 10 : 0)) * (gift ? .2 + 1.3 * job.cargo / 100 : 1)), pay = Math.round(base * double() * (1 + save.luck * .08)); endRepair(); gain(pay); G.points += base; G.fixed++; save.fixed++;
   const p = places.find(q => q.job === job); p.beam.visible = p.cat.visible = p.fire.visible = false; job.fading = true; drop(job); SND.win();
-  if (G.coop) setTimeout(syncStorm, 0); else if (G.dim) G.lit.push({x: job.x, y: job.y, r: 0, R: G.storm ? job.R : 330}); if (net.live && !G.duel && !G.coop) net.say('w');
+  if (G.coop) setTimeout(syncStorm, 0); else if (G.dim) G.lit.push({x: job.x, y: job.y, r: 0, R: G.storm ? job.R : 330}); if (net.live && !G.coop) net.say('w');
   if (job.kind !== 'cat') thank(job);
   let text = job.kind === 'fire' ? any([`Загасили! Дім урятовано, +${pay} монет`, `Ні іскринки! +${pay}. Я теж трохи мокрий`]) : job.mine ? `Вдома світло! +${pay} монет. Хто хороший пес? Я!` : gift ? job.cargo > 99 ? `Довезли цілим! +${pay} монет і пиріжок` : `Привезли, хоч і пом'яте. +${pay}` : job.kind === 'hub' ? `Цей край світиться! +${pay} монет` : any([`Є світло! +${pay} монет`, `Вікна горять! +${pay}`, `Нам махають! +${pay} монет`]);
-  if (job.kind === 'cat') { G.cats++; if (!G.duel) { save.cats++; const c = {n: NAMES[(save.cats * 7) % NAMES.length], c: Math.floor(Math.random() * FUR.length)}; if (save.shelter.length < 24) save.shelter.push(c); text = `Знайомся: ${c.n}! Житиме в нас. +${pay}`; } }
+  if (job.kind === 'cat') { G.cats++; { save.cats++; const c = {n: NAMES[(save.cats * 7) % NAMES.length], c: Math.floor(Math.random() * FUR.length)}; if (save.shelter.length < 24) save.shelter.push(c); text = `Знайомся: ${c.n}! Житиме в нас. +${pay}`; } }
   say(text, true); if (job.kind === 'cat') task('cats'); else if (gift) { if (job.cargo > 99) { save.gifts++; task('gift'); } } else if (job.kind === 'fire') { save.fires++; task('fire'); } else { task('fix'); if (!slips) task('clean'); } learn({line: 10, tree: 12, cat: 12, box: 15, gift: 12, fire: 16, hub: 18}[job.kind] || 10); store();
 }
 function lose(job) {
@@ -606,12 +625,12 @@ function step(dt) {
   if (G.race) { const left = G.race.at - net.now(); G.hold = left > 0; if (G.hold) { car.v = 0; const n = Math.ceil(left / 1000); if (n !== G.count) { G.count = n; if (n <= 3) { toastAt = 0; say(n + '…', true); note(520, 520, .14, 'square', .06); } } } else if (G.count) { G.count = 0; say('Руш! 🏁', true); note(880, 880, .4, 'square', .07); }
     if (!G.hold && G.pick && Math.hypot(G.pick.spot.x - car.x, G.pick.spot.y - car.y) < 15) { race.mine = Math.round(-left); if (!save.raceBest || race.mine < save.raceBest) save.raceBest = race.mine; save.races++; G.over = true; paused = true; hush(); net.say('z', {ms: race.mine}); gain(20); learn(20); store(); SND.win(); return raceCard(); } }
   G.t += dt; ride(dt); animals(dt); fly(dt); if (G.scope) { scopeStep(dt); if (!G || G.over) return; } hints();
-  for (const j of [...G.jobs]) { if (!j.calm) j.time -= dt * (G.scope ? G.scope.kind === 'gun' ? 0 : .5 : G.repair?.job === j ? .5 : G.repair?.job.joint ? .1 : 1); if (j.time <= 0) lose(j); if (!G || G.over) return; }
+  const peek = G.repair?.mem && !$('gMem').classList.contains('ask'); for (const j of [...G.jobs]) { if (!j.calm && !peek) j.time -= dt * (G.scope ? G.scope.kind === 'gun' ? 0 : .5 : G.repair?.job === j ? .5 : G.repair?.job.joint ? .1 : 1); if (j.time <= 0) lose(j); if (!G || G.over) return; }
   const near = G.jobs.find(j => Math.hypot(j.x - car.x, j.y - car.y) < 17) || null; G.near = near && !G.race && !G.scope && Math.abs(car.v) < 11 ? near : null;
-  if (G.repair) { const R = G.repair; R.lock -= dt; R.p += R.way * dt * (.62 + Math.min(R.got, 4) * .1 + hard() * .02); if (R.p > 1) { R.p = 1; R.way = -1; } if (R.p < 0) { R.p = 0; R.way = 1; } if (bot && R.lock < 0 && Math.abs(R.p - R.at - R.w / 2) < R.w * (bot === 'slow' ? .7 : .4) && Math.random() < .25) strike(); } else if (bot && G.near && !G.scope) beginRepair();
+  if (G.repair?.mem) { G.repair.lock -= dt; memStep(dt); } else if (G.repair) { const R = G.repair; R.lock -= dt; R.p += R.way * dt * (.62 + Math.min(R.got, 4) * .1 + hard() * .02); if (R.p > 1) { R.p = 1; R.way = -1; } if (R.p < 0) { R.p = 0; R.way = 1; } if (bot && R.lock < 0 && Math.abs(R.p - R.at - R.w / 2) < R.w * (bot === 'slow' ? .7 : .4) && Math.random() < .25) strike(); } else if (bot && G.near && !G.scope) beginRepair();
   if (G.path && G.road) { G.path.pts[0] = [car.x, car.y]; if (G.path.pts.length > 2) G.path.pts[1] = [G.road.x + Math.sin(car.yaw) * 2, G.road.y + Math.cos(car.yaw) * 2]; drawRoute(G.path.pts); }
   if ((G.tick += dt) > .25) { G.tick = 0; if (G.pick) { G.path = route(G.pick, car.x, car.y); drawRoute(G.path.pts); G.path.len = Math.round(G.path.len); } else { G.path = null; drawRoute([]); } }
-  const many = G.storm || G.duel ? 1 : level() > 5 ? 3 : level() > 2 ? 2 : 1;
+  const many = G.storm ? 1 : level() > 5 ? 3 : level() > 2 ? 2 : 1;
   const busy = G.jobs.filter(j => !j.joint).length; if (G.race || G.coop) {} else if (G.free) { if (G.left > 0 && !G.jobs.length && (G.next -= dt) <= 0) addJob(); } else if (G.scope) {} else if (!busy && G.left <= 0 && (G.pick?.joint || G.repair)) {} else if (!busy && G.left <= 0) { if (G.storm && !G.lit.all) { G.lit.all = true; G.lit.push({x: car.x, y: car.y, r: 0, R: 6000}); G.finale = 6.5; car.v = 0; SND.win(); say('Дивись! Усе село світиться!', true); return; } if ((G.next -= dt) <= -1) return finish(true); } else if (G.left > 0 && (!busy || busy < many && G.t > (G.last || 0) + 20) && (G.next -= dt) <= 0) { addJob(); G.last = G.t; }
   volt.wait -= dt; if (volt.t > 0 && (volt.t -= dt) <= 0) $('gVolt').classList.remove('on');
   if (G.t > 12 && Math.random() < dt * .02) say(any(['Люблю, коли вікно відкрите!', 'А в когось вечеря… чуєш запах?', 'Якщо що, я сторожу ізоленту', 'Кийлів вночі гарний, правда?', `${big(FR[1])} не лише гарні, вони ще й для турбо`, 'Праворуч була калюжа. Просто кажу']));
@@ -619,7 +638,7 @@ function step(dt) {
 
 // ---------- підказки в дорозі замість довгої інструкції ----------
 function hints() {
-  if (save.fixed > 1 || G.free || G.duel || G.race) return; const H = G.hints, touch = matchMedia('(pointer: coarse)').matches, once = (k, text) => { if (!H[k] && volt.t <= 0) { H[k] = true; say(text, true); } };
+  if (save.fixed > 1 || G.free || G.race) return; const H = G.hints, touch = matchMedia('(pointer: coarse)').matches, once = (k, text) => { if (!H[k] && volt.t <= 0) { H[k] = true; say(text, true); } };
   if (G.t > 3 && Math.abs(car.v) < 1 && !G.near) once('go', touch ? 'Тягни джойстик угору, і поїдемо' : 'Тисни W або стрілку вгору, і поїдемо'); if (G.t > 6 && car.v > 4) once('way', 'Їдь жовтою смугою, я покажу'); if (G.near) once('fix', 'Приїхали! Тисни «Лагодити»');
   if (!G.flock.done && Math.hypot(G.flock.x - car.x, G.flock.y - car.y) < 55) once('geese', 'Гуси попереду! Сигналь 📯');
 }
@@ -628,17 +647,15 @@ function hints() {
 function card(html, buttons = [], look = '') { const box = $('gCard').firstElementChild; box.innerHTML = html; if (buttons.length) { const bar = document.createElement('div'); bar.className = 'bar'; buttons.forEach(([t, f], i) => { const b = document.createElement('button'); b.textContent = t; if (!i) b.className = 'main'; b.onclick = () => { wake(); f(b); }; bar.append(b); }); box.append(bar); } $('gCard').className = 'show ' + look; $('g').classList.add('idle'); }
 const hide = () => { $('gCard').className = ''; $('g').classList.remove('idle'); };
 const on = (id, f) => { const b = $(id); if (b) b.onclick = () => { wake(); f(b); }; };
-const go = mode => { hide(); newShift(mode?.duel || mode?.free || mode?.coop || mode?.race ? mode : {}); paused = false; draw(); };
+const go = mode => { hide(); newShift(mode?.free || mode?.coop || mode?.race ? mode : {}); paused = false; draw(); };
 const hush = () => { if (motor) motor.g.gain.value = 0; };
 const sound = () => { save.sound = !save.sound; store(); save.sound ? wake() : hush(); };
 const corner = back => `<div class="corner"><button id="mSound" aria-label="Звук">${save.sound ? '🔊' : '🔇'}</button><button id="mOut" aria-label="${back ? 'Назад' : 'Вийти з гри'}">${back ? '‹' : '✕'}</button></div>`;
 const wire = (again, out) => { on('mSound', () => { sound(); again(); }); on('mOut', out); };
 
-const invited = () => { const m = location.hash.match(/duel=(\d{1,9})-(\d{1,2})-(\d{1,5})/); return m && !invited.used ? {seed: +m[1] || 1, level: clamp(+m[2], 1, 30), rival: +m[3]} : null; };
-const OPENS = [['mGarage', '🧰', 'Гараж'], ['mPet', '🐶', 'Вольт'], ['mCats', '🐈', 'Коти'], ['mDuel', '⚔️', 'Дуель'], ['mOnline', '👥', 'Онлайн'], ['mIdea', '💬', 'Ідея'], ['mMedals', '🏅', 'Очівки'], ['mHelp', '❔', 'Як грати']];
+const OPENS = [['mGarage', '🧰', 'Гараж'], ['mPet', '🐶', 'Вольт'], ['mCats', '🐈', 'Коти'], ['mOnline', '👥', 'Онлайн'], ['mIdea', '💬', 'Ідея'], ['mMedals', '🏅', 'Очівки'], ['mHelp', '❔', 'Як грати']];
 function menu() {
-  paused = true; hush(); newShift({menu: true}); const d = daily(), A = world.ahead(), B0 = progress(village.sum), storm = save.shift % 5 === 0, r = invited();
-  if (r) { card(`${corner()}<h2>⚔️ Тебе викликали!</h2><p class="big">${r.rival} <small>очок</small></p><p>П'ять викликів, однакові машини. Переможеш?</p><button class="main wide" id="mGo">Прийняти виклик</button><button class="wide" id="mLater">До своєї гри</button>`, [], 'low'); wire(menu, exit); on('mGo', () => { invited.used = true; go({duel: r}); }); on('mLater', () => { invited.used = true; menu(); }); return; }
+  paused = true; hush(); newShift({menu: true}); const d = daily(), A = world.ahead(), B0 = progress(village.sum), storm = save.shift % 5 === 0;
   medals(); store(); const lv = rank(), part = clamp((save.xp - need(lv)) / (need(lv + 1) - need(lv)), 0, 1), ch = chapter(save.shift);
   card(`${corner()}<h2>Аварійна бригада</h2>
     <div class="stats"><span><b>${save.shift}</b>зміна</span><span><b>${save.coins}</b>монет</span><span><b>${save.cats}</b>${save.shelter.length && save.hungry ? 'котів 🥫' : 'котів'}</span></div>
@@ -648,14 +665,14 @@ function menu() {
     <button class="main wide" id="mGo">${storm ? '⛈ Велика буря' : 'Поїхали!'}</button>
     <div class="four six">${OPENS.map(([id, icon, name]) => `<button id="${id}">${icon}<span${id === 'mOnline' ? ' id="mOnlineN"' : ''}>${id === 'mMedals' ? `${save.medals.length}/${MEDALS.length}` : name}</span></button>`).join('')}</div>`, [], 'low');
   on('mPet', () => garage('pet')); on('mMedals', medalsView); on('mIdea', idea); on('mOnline', onlineCard); onlineBadge(); onlineReady.then(online);
-  wire(menu, exit); on('mToday', todayCard); on('mBuild', () => buildCard()); on('mGo', () => go()); on('mGarage', () => garage()); on('mCats', shelter); on('mDuel', duel); on('mHelp', help);
+  wire(menu, exit); on('mToday', todayCard); on('mBuild', () => buildCard()); on('mGo', () => go()); on('mGarage', () => garage()); on('mCats', shelter); on('mHelp', help);
 }
 function idea() {   // пише боту, а бот передає власникові
   const url = 'https://t.me/Kyiliv_svitlo_bot?start=idea', tg = window.Telegram?.WebApp; if (tg?.initData) { tg.openTelegramLink(url); tg.close?.(); } else window.open(url, '_blank', 'noopener');
 }
 function help() {
   const touch = matchMedia('(pointer: coarse)').matches;
-  card(`${corner(1)}<h2>Як грати</h2><dl><dt>🕹</dt><dd>${touch ? 'Джойстик: угору газ, убік поворот, униз гальма' : 'Кермо: W A S D, стрілки або джойстик мишею'}</dd><dt>🔧</dt><dd>Зупинись біля стовпа й лагодь${touch ? '' : ' (пробіл)'}. Тисни, коли риска на зеленому</dd><dt>📯</dt><dd>Сигналь гусям здалеку${touch ? '' : ' (H)'}</dd><dt>🚀</dt><dd>Турбо${touch ? '' : ' (Shift)'} заряджають ${FR[1]}</dd><dt>📦</dt><dd>Вантаж вези без ударів</dd><dt>🔥</dt><dd>На пожежі веди приціл і тримай${touch ? ' палець' : ' кнопку миші'}</dd><dt>🎯</dt><dd>Почув про шахед? Зупинись і збий${touch ? '' : ' (G)'}</dd><dt>⛈</dt><dd>Кожна п'ята зміна: велика буря</dd></dl><p class="small">Темрява в грі йде за графіком черги 2.2, а не за реальним станом світла.</p>`, [['Зрозуміло', menu], [world.quality() ? '✨ Графіка: краса' : '⚡ Графіка: швидкість', () => { world.quality(!world.quality()); help(); }]]); wire(help, menu);
+  card(`${corner(1)}<h2>Як грати</h2><dl><dt>🕹</dt><dd>${touch ? 'Джойстик: угору газ, убік поворот, униз гальма' : 'Кермо: W A S D, стрілки або джойстик мишею'}</dd><dt>🔧</dt><dd>Зупинись біля стовпа й лагодь${touch ? '' : ' (пробіл)'}. Електрика: запам’ятай блискавки. Гілка й кіт: тисни, коли риска на зеленому</dd><dt>📯</dt><dd>Сигналь гусям здалеку${touch ? '' : ' (H)'}</dd><dt>🚀</dt><dd>Турбо${touch ? '' : ' (Shift)'} заряджають ${FR[1]}</dd><dt>📦</dt><dd>Вантаж вези без ударів</dd><dt>🔥</dt><dd>На пожежі веди приціл і тримай${touch ? ' палець' : ' кнопку миші'}</dd><dt>🎯</dt><dd>Почув про шахед? Зупинись і збий${touch ? '' : ' (G)'}</dd><dt>⛈</dt><dd>Кожна п'ята зміна: велика буря</dd></dl><p class="small">Темрява в грі йде за графіком черги 2.2, а не за реальним станом світла.</p>`, [['Зрозуміло', menu], [world.quality() ? '✨ Графіка: краса' : '⚡ Графіка: швидкість', () => { world.quality(!world.quality()); help(); }]]); wire(help, menu);
 }
 function garage(tab = 'parts') {
   paused = true; if (!G?.menu) newShift({menu: true}); G.close = tab === 'pet'; if (tab === 'pet') G.orbit = car.yaw - 2.35; const keep = $('gCard').firstElementChild.scrollTop; card(`${corner(1)}<h2>Гараж</h2><p class="purse">${save.coins} монет${save.drones ? ` · збито шахедів: ${save.drones}` : ''}</p><div class="tabs"><button id="tParts" aria-pressed="${tab === 'parts'}">Деталі</button><button id="tPet" aria-pressed="${tab === 'pet'}">Вольт</button><button id="tLook" aria-pressed="${tab === 'look'}">Вигляд</button></div><div class="shop"></div>`, [], 'low tallish'); wire(() => garage(tab), menu); on('tParts', () => garage('parts')); on('tPet', () => garage('pet')); on('tLook', () => garage('look'));
@@ -682,19 +699,8 @@ function legend() {
 function shelter() {
   card(`${corner(1)}<h2>Котячий притулок</h2>${save.shelter.length ? `<p>Вони живуть біля ${world.mark() ? 'твого дому' : 'притулку в селі'}. ${save.hungry ? 'Зараз голодні.' : 'Ситі до наступної зміни.'}</p><div class="cats">${save.shelter.map(c => `<span><em style="background:#${FUR[c.c % FUR.length].toString(16).padStart(6, '0')}"></em>${NAMES.includes(c.n) ? c.n : 'Кіт'}</span>`).join('')}</div>` : '<p>Поки нікого. Шукай виклики «Кіт на стовпі».</p>'}`, save.shelter.length ? [[save.hungry ? '🥫 Нагодувати котів' : 'Привезти добавки', () => go({free: true, feed: true})], ['Просто в гості', () => go({free: true})]] : [['Шукати котів', () => go()]]); wire(shelter, menu);
 }
-function duel() {
-  card(`${corner(1)}<h2>⚔️ Дуель</h2><p>П'ять викликів, у всіх однакова машина. Проїдь, а потім надішли результат другу: йому випаде та сама зміна.</p>${save.best ? `<p class="small">Твій найкращий результат: ${save.best}</p>` : ''}`, [['Почати', () => go({duel: {seed: 1 + Math.floor(Math.random() * 1e8), level: 3, rival: 0}})]]); wire(duel, menu);
-}
-async function share(d, score, btn) {
-  const url = `${location.origin}${location.pathname}#game&duel=${d.seed}-${d.level}-${score}`, text = `⚡ Моя бригада повернула світло в Кийлові на ${score} очок. Зможеш краще?`, tg = window.Telegram?.WebApp;
-  try { if (tg?.initData) tg.openTelegramLink(`https://t.me/share/url?url=${encodeURIComponent(url)}&text=${encodeURIComponent(text)}`); else if (navigator.share && matchMedia('(pointer: coarse)').matches) await navigator.share({text, url}); else { await navigator.clipboard.writeText(text + '\n' + url); btn.textContent = 'Скопійовано ✓'; } } catch (e) { if (e?.name !== 'AbortError') btn.textContent = 'Не вийшло поділитися'; }
-}
 function finish(good) {
-  if (good && !G.geeseHit && !G.duel) { task('polite'); save.politeDone++; } G.over = true; paused = true; endRepair(); closeScope(); hush();
-  if (G.duel) {
-    const d = G.duel, s = G.points, win = s > d.rival; save.best = Math.max(save.best, s); save.duels++; medals(); store();
-    card(`<h2>${!d.rival ? '⚔️ Твій результат' : win ? '🏆 Перемога!' : s === d.rival ? '🤝 Нічия!' : 'Цього разу ні'}</h2><p class="big">${s} <small>очок</small></p>${d.rival ? `<p>У суперника ${d.rival}.</p>` : ''}<p>Полагоджено ${G.fixed} із ${G.total}</p>`, [[d.rival && win ? 'Кинути виклик у відповідь' : 'Надіслати другу', b => share(d, s, b)], ['Ще раз', () => go({duel: d})], ['Меню', menu]]); return;
-  }
+  if (good && !G.geeseHit) { task('polite'); save.politeDone++; } G.over = true; paused = true; endRepair(); closeScope(); hush();
   const storm = G.storm && good; if (good) { if (storm) { gain(60); save.storms++; } save.shift++; save.hungry = true; learn(storm ? 70 : 35); if ((save.shift - 1) % 10 === 0) { const c = (save.shift - 1) / 10; if (c <= 10) { save.coins += c * 50; toast('📖', `Розділ ${c} пройдено`, `+${c * 50} монет`); } } for (const i of [6, 7, 8]) if (save.shift > PAINT[i][3] && !save.own.includes('paint' + i)) { save.own.push('paint' + i); toast('🎨', `${PAINT[i][0]} фарба`, 'Відкрито в гаражі'); } medals(); if (save.shift > 100 && !save.legend) { save.legend = true; save.coins += 1000; if (!save.own.includes('hat3')) save.own.push('hat3'); save.look.paint = 8; save.look.hat = 3; store(); dress(); return legend(); } } store();
   card(`<h2>${storm ? '🌟 Село сяє!' : good ? '🎉 Зміну закрито!' : '🥶 Не встигли'}</h2><p>${storm ? 'Бурю подолано. Премія за героїзм: +60.' : good ? 'Вольт отримує кісточку.' : 'Зароблене лишається, спробуй ще.'}</p><div class="stats"><span><b>${G.fixed}/${G.total}</b>виклики</span><span><b>+${G.earned}</b>монет</span><span><b>${G.cats}</b>котів</span></div>`, [[good ? 'Наступна зміна' : 'Ще раз', () => go()], ['Гараж', () => garage()], ['Меню', menu]]);
 }
@@ -706,10 +712,10 @@ const endRepairView = () => $('gRepair').classList.remove('on', 'bad');
 const set = (e, v) => { if (e.textContent !== v) e.textContent = v; };
 function jobsView() { const box = $('gJobs'); box.replaceChildren(...G.jobs.map(j => { const b = document.createElement('button'), s = document.createElement('small'), i = document.createElement('i'); b.append(ICON[j.kind] + ' ' + (j.mine ? '🏠 ' : '') + j.name, s, i); b.setAttribute('aria-pressed', G.pick === j); b.onclick = () => pickJob(j); j.ui = {s, i}; return b; })); }
 function draw() {
-  const m = double(); set($('gShift'), G.coop ? `Буря ${shared ? shared.done.filter(Boolean).length + '/' + shared.done.length : ''} · ${clock(G.clock || 0)}` : G.race ? G.hold ? `Старт за ${Math.ceil((G.race.at - net.now()) / 1000)}` : `🏁 ${((net.now() - G.race.at) / 1000).toFixed(1)} с` : G.free ? G.see ? 'Відбудова' : 'Притулок' : G.duel ? `Дуель · ще ${G.left + G.jobs.length}` : `${G.storm ? 'Буря' : 'Зміна ' + level()} · ще ${G.left + G.jobs.length}`); set($('gHearts'), G.free || G.coop || G.race ? '' : '❤️'.repeat(Math.max(0, G.hearts)) + '🖤'.repeat(3 - Math.max(0, G.hearts))); set($('gCoins'), G.duel ? `${G.points}${G.duel.rival ? ' / ' + G.duel.rival : ''} очок` : `${save.coins} 🟡${m > 1 ? ' ×2' : ''}`); $('gCoins').classList.toggle('x2', m > 1);
+  const m = double(); set($('gShift'), G.coop ? `Буря ${shared ? shared.done.filter(Boolean).length + '/' + shared.done.length : ''} · ${clock(G.clock || 0)}` : G.race ? G.hold ? `Старт за ${Math.ceil((G.race.at - net.now()) / 1000)}` : `🏁 ${((net.now() - G.race.at) / 1000).toFixed(1)} с` : G.free ? G.see ? 'Відбудова' : 'Притулок' : `${G.storm ? 'Буря' : 'Зміна ' + level()} · ще ${G.left + G.jobs.length}`); set($('gHearts'), G.free || G.coop || G.race ? '' : '❤️'.repeat(Math.max(0, G.hearts)) + '🖤'.repeat(3 - Math.max(0, G.hearts))); set($('gCoins'), `${save.coins} 🟡${m > 1 ? ' ×2' : ''}`); $('gCoins').classList.toggle('x2', m > 1);
   for (const j of G.jobs) if (j.ui) { const k = clamp(j.time / j.full, 0, 1); set(j.ui.s, j.calm ? `${j.joint && joint?.k === j.joint ? `${joint.got}/${joint.need} · ` : ''}${Math.round((G.pick === j && G.path ? G.path.len : Math.hypot(j.x - car.x, j.y - car.y)) / 10) * 10} м` : `${j.kind === 'gift' ? `📦 ${j.cargo}% · ` : ''}${Math.ceil(j.time)} с${G.pick === j && G.path ? ` · ${Math.round(G.path.len / 10) * 10} м` : ''}`); j.ui.i.style.transform = `scaleX(${k})`; j.ui.i.style.background = k > .5 ? '#ff9a4d' : k > .25 ? '#e5483d' : '#7cc4ff'; }
   const sp = $('gSpeed'); if (!sp.firstChild) sp.append('', document.createElement('small')); set(sp.firstChild, `${Math.round(Math.abs(car.v) * 3.6)} км/год`); set(sp.lastChild, G.road?.d < 25 && G.road.e.name || 'Без дороги');
-  $('gTurbo').style.setProperty('--n', G.nitro * 100 + '%'); $('gFix').classList.toggle('on', !!G.near && !G.repair && !G.scope); { const d = G.drone, ok = d && !d.dead && !G.scope && !G.repair && Math.hypot(d.x - car.x, d.y - car.y) < 560; $('gGun').classList.toggle('on', !!ok); } if (G.near) set($('gFix'), G.near.joint ? '🤝 Допомогти' : G.near.kind === 'food' ? '🥫 Забрати корм' : G.near.kind === 'bowl' ? '🐈 Насипати корм' : G.near.kind === 'gift' ? '📦 Віддати' : G.near.kind === 'fire' ? '🔥 Гасити' : G.near.kind === 'cat' ? '🐈 Зняти кота' : '🔧 Лагодити'); if (G.repair) $('gRepair').querySelector('.track b').style.left = G.repair.p * 100 + '%';
+  $('gTurbo').style.setProperty('--n', G.nitro * 100 + '%'); $('gFix').classList.toggle('on', !!G.near && !G.repair && !G.scope); { const d = G.drone, ok = d && !d.dead && !G.scope && !G.repair && Math.hypot(d.x - car.x, d.y - car.y) < 560; $('gGun').classList.toggle('on', !!ok); } if (G.near) set($('gFix'), G.near.joint ? '🤝 Допомогти' : G.near.kind === 'food' ? '🥫 Забрати корм' : G.near.kind === 'bowl' ? '🐈 Насипати корм' : G.near.kind === 'gift' ? '📦 Віддати' : G.near.kind === 'fire' ? '🔥 Гасити' : G.near.kind === 'cat' ? '🐈 Зняти кота' : '🔧 Лагодити'); if (G.repair && !G.repair.mem) $('gRepair').querySelector('.track b').style.left = G.repair.p * 100 + '%';
 }
 const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), Y = new THREE.Vector3(0, 1, 0), ONE = new THREE.Vector3(1, 1, 1);
 const SKY = SKIES[SEASON];
@@ -765,7 +771,7 @@ const game = {
 let ready = false;
 export function open() {
   if (!ready) {
-    ready = true; $('gPause').onclick = pause; $('gFix').onclick = beginRepair; $('gRepair').addEventListener('pointerdown', e => { if (e.target.id === 'gQuit') return; e.preventDefault(); strike(); }); $('gQuit').onclick = () => { if (G?.repair?.job.joint) endRepair(); };
+    ready = true; $('gPause').onclick = pause; $('gFix').onclick = beginRepair; $('gRepair').addEventListener('pointerdown', e => { if (e.target.id === 'gQuit') return; e.preventDefault(); const c = e.target.closest('#gMem>span'); if (c) return guess([...$('gMem').children].indexOf(c)); strike(); }); $('gQuit').onclick = () => { if (G?.repair?.job.joint) endRepair(); };
     $('gHorn').onclick = horn; $('gGun').onclick = () => { if (!paused && G?.drone && !G.scope && !G.repair) openScope('gun'); }; $('gStorm').onclick = () => { if (!paused) joinStorm(); }; $('gTalk').onclick = () => { if (!paused && net.live) { chatCard.back = null; chatCard(); } }; $('gLeave').onclick = () => { if (!paused) closeScope(); };
     const Z = $('gScope'), point = e => { aim.x = e.clientX; aim.y = e.clientY - (e.pointerType === 'touch' ? 70 : 0); };   // на телефоні приціл трохи вище пальця
     Z.addEventListener('pointerdown', e => { if (e.target.id === 'gLeave') return; e.preventDefault(); Z.setPointerCapture(e.pointerId); wake(); point(e); aim.hold = true; }); Z.addEventListener('pointermove', e => { if (e.pointerType === 'mouse' || aim.hold) point(e); }); for (const n of ['pointerup', 'pointercancel']) Z.addEventListener(n, () => aim.hold = false); const T = $('gTurbo'); T.addEventListener('pointerdown', e => { T.setPointerCapture(e.pointerId); held.turbo = true; T.classList.add('held'); }); for (const n of ['pointerup', 'pointercancel']) T.addEventListener(n, () => { held.turbo = false; T.classList.remove('held'); });
