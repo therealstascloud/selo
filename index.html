@@ -36,6 +36,42 @@ button[aria-pressed=true]{background:#ffc83d;color:#1a1f2e;border-color:#ffc83d}
 @media (pointer:coarse),(max-width:700px){.keys{display:none}h1{font-size:22px}body{font-size:15px}.bar{gap:6px;flex-wrap:nowrap}.bar button{flex:1 1 auto;padding:9px 6px;font-size:14px;white-space:nowrap}.bottom{padding-left:12px;padding-right:12px}}
 #msg{position:fixed;inset:0;display:grid;place-items:center;background:#111827;text-align:center;padding:24px;transition:opacity .6s}
 #msg.gone{opacity:0;pointer-events:none}
+body.game .top,body.game .bottom,body.game #lift{display:none}body.game #c{pointer-events:none}body.game #stick{bottom:calc(26px + env(safe-area-inset-bottom));z-index:2}
+#g{display:none}body.game #g{display:block}
+#g .up{position:fixed;inset:0 0 auto;padding:calc(12px + env(safe-area-inset-top)) 14px 30px;background:linear-gradient(#0a0e1aee 45%,#0a0e1a00);pointer-events:none}
+#g .row{display:flex;justify-content:space-between;align-items:center;gap:10px;font-weight:600;font-variant-numeric:tabular-nums}#gCoins.x2{color:#ffc83d}
+#gPause{pointer-events:auto;min-height:38px;padding:5px 11px}
+#gJobs{display:flex;gap:7px;margin-top:9px;flex-wrap:wrap;pointer-events:auto}
+#gJobs button{position:relative;flex:0 1 auto;min-width:112px;min-height:50px;text-align:left;padding:6px 10px 12px;font-size:14px;line-height:1.25;overflow:hidden;background:#161d30}#gJobs button[aria-pressed=true]{background:#283454;color:#fff;border-color:#ffc83d}
+#gJobs small{display:block;color:#c3cde0;font-size:12px;font-variant-numeric:tabular-nums}#gJobs i{position:absolute;left:0;bottom:0;height:6px;width:100%;transform-origin:left;background:#ff9a4d}
+#gVolt{position:fixed;left:14px;right:14px;top:calc(138px + env(safe-area-inset-top));display:flex;gap:8px;align-items:flex-start;opacity:0;transition:opacity .25s;pointer-events:none}#gVolt.on{opacity:1}#gVolt b{font-size:30px;line-height:1}#gVolt span{background:#fff;color:#141a2a;border-radius:4px 12px 12px;padding:7px 11px;font-size:15px;max-width:300px}
+#gSpeed{position:fixed;left:150px;bottom:calc(34px + env(safe-area-inset-bottom));font-weight:600;font-variant-numeric:tabular-nums;text-shadow:0 1px 4px #000;pointer-events:none}#gSpeed small{display:block;font-weight:400;font-size:13px;color:#c3cde0}
+.acts{position:fixed;right:14px;bottom:calc(24px + env(safe-area-inset-bottom));display:flex;gap:10px;align-items:flex-end;z-index:2}
+.acts button{width:66px;height:66px;border-radius:50%;font-size:26px;padding:0;touch-action:none;user-select:none}.acts button.held{background:#ffc83d}
+#gTurbo{background:conic-gradient(#d8761f var(--n,0%),#1d2740 0)}
+@media (max-width:480px){#gSpeed{left:auto;right:18px;bottom:calc(102px + env(safe-area-inset-bottom));text-align:right}}
+#gFix{position:fixed;left:50%;bottom:calc(150px + env(safe-area-inset-bottom));transform:translateX(-50%);display:none;background:#ffc83d;color:#1a1f2e;border-color:#ffc83d;font-weight:600;font-size:18px;padding:12px 22px;white-space:nowrap;z-index:2}#gFix.on{display:block}
+.pin{position:fixed;left:0;top:0;font-size:14px;font-weight:600;padding:3px 9px;border-radius:7px;background:#0a0e1acc;color:#f4f6fb;pointer-events:none;white-space:nowrap}.pin.on{background:#ffc83d;color:#1a1f2e}
+#gRepair{position:fixed;inset:0;display:none;place-items:end center;padding:0 18px calc(120px + env(safe-area-inset-bottom));z-index:3;cursor:pointer;touch-action:manipulation}#gRepair.on{display:grid}
+#gRepair>div{background:#161d30f2;border:1px solid #3a4868;border-radius:16px;padding:18px;max-width:430px;width:100%;text-align:center}#gRepair.bad>div{border-color:#ff5a45;background:#3a1c20f2}
+.track{position:relative;height:40px;margin:12px 0;border-radius:8px;background:#0d1322;overflow:hidden}.track i{position:absolute;top:0;bottom:0;background:#3fae6c}.track b{position:absolute;top:0;bottom:0;width:5px;margin-left:-2.5px;background:#fff}
+#gDots{font-size:20px;letter-spacing:4px}
+#gCard{position:fixed;inset:0;display:none;place-items:center;padding:18px;background:#0a0e1ab8;overflow:auto;z-index:4}#gCard.show{display:grid}
+#gCard>div{background:#161d30;border:1px solid #3a4868;border-radius:16px;padding:22px;max-width:440px;width:100%}#gCard h2{font-size:24px;line-height:1.2;margin-bottom:10px}#gCard p{margin-bottom:10px;color:#dfe6f3}#gCard ul{padding-left:20px;margin-bottom:12px;color:#dfe6f3}#gCard li{margin-bottom:6px}#gCard .small{font-size:13px;color:#aab6cd}#gCard .bar{margin:14px 0 0;flex-wrap:wrap}#gCard .main{background:#ffc83d;color:#1a1f2e;border-color:#ffc83d;font-weight:600}
+.shop{display:grid;gap:10px;margin:12px 0 2px}.shop>div:not(.picks){display:flex;justify-content:space-between;align-items:center;gap:10px}.shop small{display:block;color:#aab6cd;font-size:13px}.shop>div>button{min-width:82px;flex:none}.dots{font-style:normal;color:#ffc83d;letter-spacing:1px;font-size:12px}
+#g.idle .up,#g.idle #gVolt,#g.idle #gSpeed,#g.idle .acts,#g.idle #gFix,#g.idle #gPins,body.game:has(#g.idle) #stick{visibility:hidden}
+#gCard.low{place-items:end center;background:linear-gradient(#0a0e1a00 30%,#0a0e1ad0)}#gCard>div{position:relative}#gCard h2{padding-right:104px;margin-bottom:14px}
+.corner{position:absolute;right:16px;top:14px;display:flex;gap:8px}.corner button{width:44px;height:44px;padding:0;border-radius:50%;font-size:17px}
+.stats{display:flex;gap:26px;margin-bottom:14px}.stats span{color:#aab6cd;font-size:14px}.stats b{display:block;font-size:24px;line-height:1.15;color:#f4f6fb;font-variant-numeric:tabular-nums}
+#gCard .chip{display:inline-block;background:#4a3a12;color:#ffd978;border-radius:7px;padding:5px 10px;font-size:14px;margin-bottom:12px}
+.today{display:flex;justify-content:space-between;gap:12px;border-top:1px solid #2c3855;padding:12px 0;font-size:15px}.today b{white-space:nowrap;color:#ffc83d;font-variant-numeric:tabular-nums}.today.ok,.today.ok b{color:#8fd6a8}
+.wide{width:100%;font-size:18px;min-height:54px;margin-bottom:10px}.four{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}.four button{padding:8px 2px;font-size:21px;line-height:1.2}.four span{display:block;font-size:12px;margin-top:2px}
+#gCard .big{font-size:44px;font-weight:700;line-height:1.1;color:#ffc83d}#gCard .big small{font-size:17px;font-weight:400;color:#c3cde0}.purse{color:#ffc83d!important;font-weight:600}
+#gCard dl{display:grid;grid-template-columns:30px 1fr;gap:10px 8px;color:#dfe6f3}#gCard dd{margin:0}#gCard dl+.small{margin-top:14px}
+.tabs{display:flex;gap:8px}.tabs button{flex:1}.picks{display:flex;flex-wrap:wrap;gap:7px}.picks button{font-size:14px;padding:6px 10px;min-height:40px}.picks button:disabled{opacity:.45}.picks em,.cats em{display:inline-block;width:14px;height:14px;border-radius:50%;margin-right:6px;vertical-align:-2px;border:1px solid #ffffff55}.picks small{display:inline;margin-left:6px}.picks button[aria-pressed=true] small{color:inherit}
+.cats{display:flex;flex-wrap:wrap;gap:8px 16px;margin-bottom:6px}#gCard.tallish>div{max-height:min(56vh,560px);overflow:auto}
+.shop button:disabled{opacity:.5;cursor:default}
+@media (max-width:480px){#gCard{padding:12px}#gCard>div{padding:18px}#gCard h2{font-size:22px}}
 </style>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js"}}</script>
 </head>
@@ -53,11 +89,25 @@ button[aria-pressed=true]{background:#ffc83d;color:#1a1f2e;border-color:#ffc83d}
     <button id="tour" aria-pressed="true">🎥 Огляд</button>
     <button id="go" hidden>🏠 Додому</button>
     <button id="live" aria-pressed="true">Зараз</button>
+    <button id="play">🎮 Гра</button>
   </div>
   <div class="line"><div id="strip"></div><input id="time" type="range" min="0" max="1439" value="0" aria-label="Час доби"></div>
   <div class="hours"><span>0:00</span><span>6:00</span><span>12:00</span><span>18:00</span><span>24:00</span></div>
   <div class="note"><span class="keys">Лети джойстиком або W A S D, озирайся мишею, висота: ▲ ▼ або коліщатко. </span>Світло за графіком, не реальний стан. © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>, погода <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo</a></div>
 </div>
+<section id="g" aria-label="Гра «Аварійна бригада»">
+  <div id="gPins" aria-hidden="true"></div>
+  <div class="up">
+    <div class="row"><span id="gShift"></span><span id="gHearts"></span><span id="gCoins"></span><button id="gPause" aria-label="Пауза">⏸</button></div>
+    <div id="gJobs"></div>
+  </div>
+  <div id="gVolt" role="status"><b>🐕</b><span></span></div>
+  <div id="gSpeed"></div>
+  <button id="gFix">🔧 Лагодити</button>
+  <div class="acts"><button id="gHorn" aria-label="Гудок">📯</button><button id="gTurbo" aria-label="Турбо">🚀</button></div>
+  <div id="gRepair"><div><strong id="gWhat"></strong><div class="track"><i></i><b></b></div><div id="gDots"></div><small>Тисни, коли біла риска на зеленому</small></div></div>
+  <div id="gCard" role="dialog" aria-modal="true"><div></div></div>
+</section>
 <div id="msg">Будую село…</div>
 <script type="module" src="app.js"></script>
 </body>

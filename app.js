@@ -1,6 +1,8 @@
 import * as THREE from 'three';
 
 const $ = id => document.getElementById(id);
+// Спільне з грою (game.js): у грі вона сама вирішує, де світло, яка погода й куди дивиться камера
+export const world = {game: null};
 const KINDS = [['2.2'], [], ['1.2'], ['2.1'], ['2.2', '1.2']];           // черги будинків, як у make_village.py
 const SOURCES = ['https://raw.githubusercontent.com/uapowerguardkit/outage-data-ua/main/data/kyiv-region.json',
   'https://raw.githubusercontent.com/osinniy/outage-data-ua-clean/HEAD/data/kyiv-region.json'];
@@ -45,6 +47,7 @@ async function loadWeather() {
 const row = q => S.days?.[local().day]?.[q];
 const state = (q, min) => S.emergency ? ' ' : row(q)?.[Math.floor(min / 30)] ?? ' ';
 function sky(min) {
+  if (world.game) return world.game.sky;
   const m = S.meteo; if (!m || Date.now() - m.at > 3 * 3600e3) return null;
   const h = Math.floor(min / 60), pick = k => S.live ? m.current[k] : m.hourly[k]?.[h];
   return {temp: pick('temperature_2m'), code: pick('weather_code') ?? 0, cloud: pick('cloud_cover') ?? 0, snow: pick('snow_depth') ?? 0, wind: pick('wind_speed_10m') ?? 2};
@@ -71,11 +74,11 @@ scene.fog = new THREE.Fog(0x111827, 200, 3600);
 const hemi = new THREE.HemisphereLight(0xffffff, 0x334455, 1), sun = new THREE.DirectionalLight(0xffffff, 1);
 scene.add(hemi, sun);
 const V = (x, y, h = 0) => new THREE.Vector3(x, h, -y);
-const U = {time: {value: 0}, night: {value: 1}, power: {value: [0, 0, 0, 0, 0]}, fogColor: {value: scene.fog.color}, fogNear: {value: 200}, fogFar: {value: 3600},
+const U = {time: {value: 0}, night: {value: 1}, power: {value: [0, 0, 0, 0, 0]}, game: {value: 0}, cut: {value: Array.from({length: 10}, () => new THREE.Vector3())}, storm: {value: 0}, fogColor: {value: scene.fog.color}, fogNear: {value: 200}, fogFar: {value: 3600},
   cam: {value: camera.position}, wind: {value: 2}, amount: {value: 0}, dpr: {value: renderer.getPixelRatio()}, tint: {value: new THREE.Color()}};
 const FOG = 'uniform vec3 fogColor;uniform float fogNear,fogFar;float fogAt(float d){return clamp((d-fogNear)/(fogFar-fogNear),0.,1.);}';
-const POWER = `uniform float power[5];uniform float night;
-float powerOf(float q,float delay){float p=q<.5?power[0]:q<1.5?power[1]:q<2.5?power[2]:q<3.5?power[3]:power[4];return smoothstep(delay,delay+.04,p*1.04);}`;
+const POWER = `uniform float power[5];uniform float night,game,storm;uniform vec3 cut[10];
+float powerOf(float q,float delay,vec2 at){if(game>.5){float o=1.-storm;for(int i=0;i<10;i++)if(cut[i].z>.5){float k=smoothstep(cut[i].z-5.,cut[i].z,distance(at,cut[i].xy));o=storm>.5?max(o,1.-k):o*k;}return o;}float p=q<.5?power[0]:q<1.5?power[1]:q<2.5?power[2]:q<3.5?power[3]:power[4];return smoothstep(delay,delay+.04,p*1.04);}`;
 
 function flatLayer(polys, order, material) {
   const geos = [], pos = [], idx = [];
@@ -145,7 +148,7 @@ function build(D) {
   layer(rp, ri, -5, paint(0x7c7f86, 0xb4bcca));
 
   // будинки
-  const P = [], C = [], R = [], wp = [], wa = [], gp = [], ga = [], chim = [], col = new THREE.Color();
+  const P = [], C = [], R = [], wp = [], wa = [], wc = [], gp = [], ga = [], chim = [], col = new THREE.Color();
   const tri = (a, b, c, k, to = [P, C]) => { for (const v of [a, b, c]) { to[0].push(v[0], v[2], -v[1]); to[1].push(k.r, k.g, k.b); } };
   const quad = (a, b, c, d, k, to) => { tri(a, b, c, k, to); tri(a, c, d, k, to); };
   const WALL = [0xd8cdb8, 0xc9b79c, 0xe2ddd2, 0xb98f78, 0xbfc5c9, 0xd9c7a0], ROOF = [0x8a4a3c, 0x5c6370, 0x6e4a40, 0x4f6b5c, 0x7a5547, 0x596a80];
@@ -167,7 +170,7 @@ function build(D) {
       for (let k = 0; k < n; k++) {
         const m = (k + .5) / n, u = .6 / L, at = (t, z) => [a[0] + (b[0] - a[0]) * t + nx, z, -(a[1] + (b[1] - a[1]) * t + ny)];
         const s = lit && rnd() < .78 ? rnd() * .9 + .05 : -1;
-        for (const v of [[m - u, 1], [m + u, 1], [m + u, 2.4], [m - u, 1], [m + u, 2.4], [m - u, 2.4]]) { wp.push(...at(...v)); wa.push(q, delay + s * .02, s); }
+        for (const v of [[m - u, 1], [m + u, 1], [m + u, 2.4], [m - u, 1], [m + u, 2.4], [m - u, 2.4]]) { wp.push(...at(...v)); wa.push(q, delay + s * .02, s); wc.push(h.x, -h.y); }
       }
     });
     if (r.length === 4 && !green) {
@@ -186,14 +189,14 @@ function build(D) {
   const roofs = mesh(R, roofColors, new THREE.MeshLambertMaterial({vertexColors: true, side: THREE.DoubleSide}));
   roofs.userData.base = Float32Array.from(roofColors); snowRoofs = roofs;
 
-  const wg = new THREE.BufferGeometry(); wg.setAttribute('position', new THREE.Float32BufferAttribute(wp, 3)); wg.setAttribute('a', new THREE.Float32BufferAttribute(wa, 3));
+  const wg = new THREE.BufferGeometry(); wg.setAttribute('position', new THREE.Float32BufferAttribute(wp, 3)); wg.setAttribute('a', new THREE.Float32BufferAttribute(wa, 3)); wg.setAttribute('c', new THREE.Float32BufferAttribute(wc, 2));
   scene.add(new THREE.Mesh(wg, new THREE.ShaderMaterial({uniforms: U, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2,
-    vertexShader: `${POWER}attribute vec3 a;varying float on,s,d;void main(){s=a.z;on=a.z<0.?0.:powerOf(a.x,a.y);vec4 v=modelViewMatrix*vec4(position,1.);d=-v.z;gl_Position=projectionMatrix*v;}`,
+    vertexShader: `${POWER}attribute vec3 a;attribute vec2 c;varying float on,s,d;void main(){s=a.z;on=a.z<0.?0.:powerOf(a.x,a.y,c);vec4 v=modelViewMatrix*vec4(position,1.);d=-v.z;gl_Position=projectionMatrix*v;}`,
     fragmentShader: `${FOG}uniform float night;varying float on,s,d;void main(){vec3 off=mix(vec3(.3,.38,.46),vec3(.07,.09,.14),night);vec3 w=mix(vec3(1.,.72,.3),vec3(1.,.9,.62),fract(s*7.));
       vec3 c=pow(mix(off,w,on*mix(.5,1.,night)),vec3(2.2));gl_FragColor=vec4(mix(c,fogColor,fogAt(d)*mix(1.,.3,on*night)),1.);gl_FragColor=linearToOutputTexel(gl_FragColor);}`})));
   const gg = new THREE.BufferGeometry(); gg.setAttribute('position', new THREE.Float32BufferAttribute(gp, 3)); gg.setAttribute('a', new THREE.Float32BufferAttribute(ga, 3));
   const gl = new THREE.Points(gg, new THREE.ShaderMaterial({uniforms: {...U, map: {value: soft}}, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
-    vertexShader: `${POWER}uniform float dpr;attribute vec3 a;varying float o;void main(){vec4 v=modelViewMatrix*vec4(position,1.);float d=-v.z;o=powerOf(a.x,a.y)*night*smoothstep(6.,40.,d)*mix(.42,.7,smoothstep(150.,1500.,d));gl_PointSize=clamp(a.z*11000./max(d,1.),9.,130.)*dpr*.8;gl_Position=projectionMatrix*v;}`,
+    vertexShader: `${POWER}uniform float dpr;attribute vec3 a;varying float o;void main(){vec4 v=modelViewMatrix*vec4(position,1.);float d=-v.z;o=powerOf(a.x,a.y,position.xz)*night*smoothstep(6.,40.,d)*mix(.42,.7,smoothstep(150.,1500.,d));o*=1.+storm*.9;gl_PointSize=clamp(a.z*(11000.+storm*9000.)/max(d,1.),9.,130.)*dpr*.8;gl_Position=projectionMatrix*v;}`,
     fragmentShader: 'uniform sampler2D map;varying float o;void main(){gl_FragColor=vec4(1.,.74,.36,pow(texture2D(map,gl_PointCoord).a,1.4)*o);}'}));
   gl.frustumCulled = false; scene.add(gl);
 
@@ -206,6 +209,8 @@ function build(D) {
     vertexShader: 'uniform float time,wind,dpr;attribute float a;varying float o;void main(){float k=fract(time*.09+a);vec3 p=position+vec3(k*k*wind*3.+sin(time+a*20.)*k*.5,k*11.,k*k*wind*1.2);vec4 v=modelViewMatrix*vec4(p,1.);float d=-v.z;o=(1.-k)*smoothstep(0.,.08,k)*.42*(1.-smoothstep(350.,700.,d));gl_PointSize=clamp((1.+k*4.)*620./max(d,1.),1.,150.)*dpr;gl_Position=projectionMatrix*v;}',
     fragmentShader: 'uniform sampler2D map;uniform vec3 tint;varying float o;void main(){gl_FragColor=vec4(tint*.6+.22,texture2D(map,gl_PointCoord).a*o);gl_FragColor=linearToOutputTexel(gl_FragColor);}'}));
   smoke.frustumCulled = false; scene.add(smoke);
+
+  Object.assign(world, {houses: H.map(h => ({x: h.x, y: h.y, known: KINDS[h.q].length > 0 && !h.kind})), water: D.water, wood: D.wood});
 
   // дерева
   const trees = [];
@@ -291,7 +296,7 @@ function atmosphere(dt, first) {
   dome.material.uniforms.a.value.copy(tmp[0]); scene.fog.color.copy(tmp[1]); U.tint.value.copy(tmp[1]);
   scene.fog.near = U.fogNear.value = mix(260, 10, now.fog); scene.fog.far = U.fogFar.value = mix(3900, w === 'туман' ? 420 : 2400, now.fog);
   U.night.value = now.night; const bright = 1 - now.cloud * .3;
-  hemi.color.copy(tmp[0]).lerp(K(0xffffff), mix(.12, .55, now.day)); hemi.groundColor.copy(K(0x2a3350)).lerp(K(0x5a5f58), now.day); hemi.intensity = mix(3, 1.9, now.day) + now.flash * 3; sun.intensity = mix(.55, 2.4, now.day) * bright * (1 - now.cloud * .55);
+  hemi.color.copy(tmp[0]).lerp(K(0xffffff), mix(.12, .55, now.day)); hemi.groundColor.copy(K(0x2a3350)).lerp(K(0x5a5f58), now.day); hemi.intensity = mix(world.game ? 4.2 : 3, 1.9, now.day) + now.flash * 3; sun.intensity = mix(.55, 2.4, now.day) * bright * (1 - now.cloud * .55);
   sun.color.copy(K(0x9db4ff)).lerp(K(0xfff1da), now.day).lerp(K(0xffa566), now.dusk * .6);
   const ang = Math.PI * clamp((S.min - up) / (down - up), 0, 1), isDay = el > 0; sun.position.set(isDay ? Math.cos(ang) : .5, isDay ? Math.sin(ang) * .7 + .1 : .8, .6);
   disc.position.copy(sun.position).normalize().multiplyScalar(4200).add(camera.position); disc.material.color.copy(sun.color); disc.scale.setScalar(isDay ? 900 : 260); disc.material.opacity = (1 - now.cloud) * .95;
@@ -309,7 +314,8 @@ function touch() { if (me.tour) { me.tour = false; ui(); } me.fly = null; }
 function ui() { $('tour').setAttribute('aria-pressed', me.tour); $('live').setAttribute('aria-pressed', S.live); $('go').hidden = !homeAt; }
 function glide(to, sec = 2.2) { me.fly = {from: {x: me.x, y: me.y, z: me.z, yaw: me.yaw, pitch: me.pitch}, to, t: 0, sec: calm ? .01 : sec}; }
 function move(dt) {
-  if (me.fly) {
+  if (world.game) world.game.aim(me, dt);
+  else if (me.fly) {
     const f = me.fly, k = smooth(0, 1, f.t += dt / f.sec), dy = Math.atan2(Math.sin(f.to.yaw - f.from.yaw), Math.cos(f.to.yaw - f.from.yaw));
     for (const c of ['x', 'y', 'z', 'pitch']) me[c] = mix(f.from[c], f.to[c], k); me.yaw = f.from.yaw + dy * k; if (f.t >= 1) me.fly = null;
   } else if (me.tour) {
@@ -335,7 +341,7 @@ cv.addEventListener('pointermove', e => {
 });
 for (const n of ['pointerup', 'pointercancel']) cv.addEventListener(n, e => { ptr.delete(e.pointerId); pinch = 0; });
 cv.addEventListener('wheel', e => { e.preventDefault(); touch(); me.z = clamp(me.z * Math.exp(clamp(e.deltaY, -120, 120) * .0016), 2, 700); }, {passive: false});
-addEventListener('keydown', e => { if (e.target.id === 'time' && /^(Arrow|Page)/.test(e.code) || e.ctrlKey || e.metaKey || e.altKey) return; if (/^(Key[WASDQE]|Arrow|Space|Page)/.test(e.code)) { if (e.code === 'Space' && e.target.tagName === 'BUTTON') return; e.preventDefault(); touch(); keys.add(e.code); } else if (e.code.startsWith('Shift')) keys.add(e.code); });
+addEventListener('keydown', e => { if (world.game || e.target.id === 'time' && /^(Arrow|Page)/.test(e.code) || e.ctrlKey || e.metaKey || e.altKey) return; if (/^(Key[WASDQE]|Arrow|Space|Page)/.test(e.code)) { if (e.code === 'Space' && e.target.tagName === 'BUTTON') return; e.preventDefault(); touch(); keys.add(e.code); } else if (e.code.startsWith('Shift')) keys.add(e.code); });
 addEventListener('keyup', e => keys.delete(e.code)); addEventListener('blur', () => { keys.clear(); lift = 0; });
 const st = $('stick'), knob = st.firstElementChild;
 const stickTo = e => { const b = st.getBoundingClientRect(); let x = (e.clientX - b.left - 56) / 42, y = (e.clientY - b.top - 56) / 42; const l = Math.max(1, Math.hypot(x, y)); stick.x = x / l; stick.y = y / l; knob.style.transform = `translate(${stick.x * 33}px,${stick.y * 33}px)`; };
@@ -346,8 +352,21 @@ $('tour').onclick = () => { me.tour = !me.tour; me.fly = null; if (me.tour) { co
 $('go').onclick = () => { if (!homeAt) return; me.tour = false; const x = homeAt.x + 30, y = homeAt.y - 60; glide({x, y, z: 32, yaw: Math.atan2(-30, 60), pitch: -.42}); ui(); };
 $('live').onclick = () => { S.live = true; ui(); }; $('time').oninput = e => { S.live = false; S.min = +e.target.value; ui(); hud(); };
 
+// ---------- гра ----------
+$('play').onclick = async () => {
+  $('play').disabled = true;
+  try { const g = await import('./game.js'); g.open(); } catch (e) { console.error(e); $('street').textContent = 'Гра не завантажилася'; }
+  $('play').disabled = false;
+};
+world.enter = game => { Object.assign(me, {tour: false, fly: null, vx: 0, vy: 0, vz: 0}); keys.clear(); ptr.clear(); world.game = game; U.game.value = 1; document.body.classList.add('game'); };
+world.leave = () => { world.game = null; U.game.value = U.storm.value = 0; document.body.classList.remove('game'); S.live = true; S.min = local().min; me.tour = !calm; if (calm) Object.assign(me, {x: -60, y: -330, z: 190, yaw: .1, pitch: -.42}); ui(); hud(); };
+world.real = () => S.emergency ? ' ' : state('2.2', local().min);   // справжній графік зараз: для подвійних очок
+world.project = (x, y, h) => { const v = V(x, y, h).project(camera); return v.z < 1 && Math.abs(v.x) < .96 && Math.abs(v.y) < .96 ? [(v.x + 1) / 2 * innerWidth, (1 - v.y) / 2 * innerHeight] : null; };
+Object.assign(world, {U, mix, smooth, source: SUB, clamp, calm, scene, V, seg, inPoly, box, blocked, roads, cars, stick, soft, mark: () => homeAt});
+
 // ---------- написи ----------
 function hud() {
+  if (world.game) return;
   if (S.live) { S.min = local().min; $('time').value = S.min; }
   const r = row('2.2'), s = state('2.2', S.min), el = $('status'); let text, at = S.live ? '' : hm(S.min) + ', ';
   if (S.emergency) text = 'Екстрені відключення, графік не діє'; else if (!r) text = S.failed ? 'Графік не завантажився' : S.days ? 'Графіка на сьогодні немає' : 'Завантажую графік…';
@@ -358,7 +377,7 @@ function hud() {
   let near = 60, name = ''; if (me.z < 60) for (const o of roads) if (o.name) for (let i = 1; i < o.p.length; i++) { const d = seg(me.x, me.y, o.p[i - 1], o.p[i]); if (d < near) { near = d; name = o.name; } } $('street').textContent = name;
 }
 function label() {
-  const e = $('home'); if (!homeAt) return; const v = V(homeAt.x, homeAt.y, homeAt.h + 3).project(camera), ok = v.z < 1 && Math.abs(v.x) < 1.1 && Math.abs(v.y) < 1.1;
+  const e = $('home'); if (!homeAt) return; if (world.game) { e.style.display = 'none'; return; } const v = V(homeAt.x, homeAt.y, homeAt.h + 3).project(camera), ok = v.z < 1 && Math.abs(v.x) < 1.1 && Math.abs(v.y) < 1.1;
   e.style.display = ok ? 'block' : 'none'; if (ok) e.style.transform = `translate(${(v.x + 1) / 2 * innerWidth}px,${(1 - v.y) / 2 * innerHeight}px) translate(-50%,-100%)`;
 }
 function size() { renderer.setSize(innerWidth, innerHeight, false); camera.aspect = innerWidth / innerHeight; camera.fov = camera.aspect < 1 ? 74 : 60; camera.updateProjectionMatrix(); }
@@ -377,6 +396,7 @@ function frame(ms) {
   const dt = clamp((ms - last) / 1000, .001, .05); last = ms; U.time.value += dt;
   if ((tick += dt) > .5) { tick = 0; hud(); }
   KINDS.forEach((q, i) => { const on = q.length && q.every(x => state(x, S.min) === '+'), p = U.power.value; p[i] = clamp(p[i] + (on ? 1 : -1) * dt / (calm ? .01 : 2.4), 0, 1); });
+  if (world.game) { world.game.frame(dt); S.min = world.game.minute; U.power.value.fill(0); }
   move(dt); atmosphere(dt, false); cars.forEach(c => drive(c, dt)); label(); renderer.render(scene, camera);
 }
 if (/tgWebApp/.test(location.hash)) {   // відкрито в Telegram: на весь екран, і щоб жест угору-вниз не закривав вікно
@@ -387,7 +407,8 @@ if (/tgWebApp/.test(location.hash)) {   // відкрито в Telegram: на в
 async function start() {
   size(); const [D] = await Promise.all([fetch('village.json').then(r => { if (!r.ok) throw r.status; return r.json(); }), loadSchedule(), loadWeather()]);
   build(D); hud(); ui(); atmosphere(.016, true); renderer.setAnimationLoop(frame); $('msg').classList.add('gone');
+  if (/[#&]game/.test(location.hash)) $('play').click();
   setInterval(loadSchedule, 300e3); setInterval(loadWeather, 900e3); document.addEventListener('visibilitychange', () => { if (!document.hidden) { loadSchedule(); loadWeather(); } });
 }
-if (location.hostname === 'localhost') window.__v = {frame, pace, me, S, U, now, renderer, cars, keys};   // лише для перевірки на цьому комп'ютері
+if (location.hostname === 'localhost') window.__v = {world, frame, pace, me, S, U, now, renderer, cars, keys};   // лише для перевірки на цьому комп'ютері
 start().catch(e => { console.error(e); $('msg').textContent = 'Не вдалося відкрити 3D-карту. Онови сторінку або спробуй інший браузер.'; });
