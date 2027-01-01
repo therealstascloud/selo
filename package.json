@@ -1,0 +1,1 @@
+{ "name": "selo", "private": true, "devDependencies": { "wrangler": "^4" } }
