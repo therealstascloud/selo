@@ -558,7 +558,7 @@ const wire = (again, out) => { on('mSound', () => { sound(); again(); }); on('mO
 
 const invited = () => { const m = location.hash.match(/duel=(\d{1,9})-(\d{1,2})-(\d{1,5})/); return m && !invited.used ? {seed: +m[1] || 1, level: clamp(+m[2], 1, 30), rival: +m[3]} : null; };
 // новачок бачить лише найпотрібніше, решта відкривається дорогою
-const OPENS = [['mGarage', '🧰', 'Гараж', 'Гараж: прокачай машину', () => save.fixed > 0], ['mPet', '🐶', 'Вольт', 'Вольт: навчи його нового', () => save.shift > 1], ['mCats', '🐈', 'Коти', 'Притулок для котів', () => save.cats > 0], ['mDuel', '⚔️', 'Дуель', 'Дуелі з друзями', () => save.shift > 2], ['mOnline', '👥', 'Онлайн', 'Спільна гра', () => save.shift > 1], ['mIdea', '💬', 'Ідея', '', () => save.shift > 1], ['mMedals', '🏅', 'Очівки', 'Очівки', () => save.medals.length > 0], ['mHelp', '❔', 'Як грати', '', () => true]];
+const OPENS = [['mGarage', '🧰', 'Гараж', 'Гараж: прокачай машину', () => save.fixed > 0, 'Гараж відкриється, щойно полагодиш першу лінію'], ['mPet', '🐶', 'Вольт', 'Вольт: навчи його нового', () => save.shift > 1, 'Прокачка Вольта відкриється після першої зміни'], ['mCats', '🐈', 'Коти', 'Притулок для котів', () => save.cats > 0, 'Зніми зі стовпа першого кота, і притулок відкриється'], ['mDuel', '⚔️', 'Дуель', 'Дуелі з друзями', () => save.shift > 1, 'Дуелі відкриються після першої зміни'], ['mOnline', '👥', 'Онлайн', '', () => true], ['mIdea', '💬', 'Ідея', '', () => true], ['mMedals', '🏅', 'Очівки', 'Очівки', () => true], ['mHelp', '❔', 'Як грати', '', () => true]];
 function menu() {
   paused = true; hush(); newShift({menu: true}); const d = daily(), [what, need0] = TASKS[d.id], storm = save.shift % 5 === 0, r = invited();
   if (r) { card(`${corner()}<h2>⚔️ Тебе викликали!</h2><p class="big">${r.rival} <small>очок</small></p><p>П'ять викликів, однакові машини. Переможеш?</p><button class="main wide" id="mGo">Прийняти виклик</button><button class="wide" id="mLater">До своєї гри</button>`, [], 'low'); wire(menu, exit); on('mGo', () => { invited.used = true; go({duel: r}); }); on('mLater', () => { invited.used = true; menu(); }); return; }
@@ -569,8 +569,8 @@ function menu() {
     <p class="small where">${save.shift > 100 ? 'Легенда Кийлова. Далі лише за покликом серця' : `Розділ ${ch + 1}: ${CHAPTERS[ch][0]} · до Легенди ${101 - save.shift}`}${world.real() === '-' ? ' · <b>монети ×2</b>' : ''}</p>
     <div class="today${d.done ? ' ok' : ''}"><span>${d.done ? '✅ Завдання дня виконано' : `🎁 ${what}`}</span><b>${d.done ? `${d.streak} дн. поспіль` : `${d.got}/${need0} · +${prize(d)}`}</b></div>
     <button class="main wide" id="mGo">${storm ? '⛈ Велика буря' : 'Поїхали!'}</button>
-    <div class="four six">${OPENS.filter(o => o[4]()).map(([id, icon, name]) => `<button id="${id}">${icon}<span${id === 'mOnline' ? ' id="mOnlineN"' : ''}>${id === 'mMedals' ? `${save.medals.length}/${MEDALS.length}` : name}</span></button>`).join('')}</div>`, [], 'low');
-  on('mPet', () => garage('pet')); on('mMedals', medalsView); on('mIdea', idea); on('mOnline', onlineCard); onlineBadge(); onlineReady.then(online);
+    <p class="small" id="mWhy" role="status"></p><div class="four six">${OPENS.map(([id, icon, name, , ok, when]) => !ok() ? `<button class="shut" data-when="${when}">${icon}<span>🔒 ${name}</span></button>` : `<button id="${id}">${icon}<span${id === 'mOnline' ? ' id="mOnlineN"' : ''}>${id === 'mMedals' ? `${save.medals.length}/${MEDALS.length}` : name}</span></button>`).join('')}</div>`, [], 'low');
+  document.querySelectorAll('.six .shut').forEach(b => b.onclick = () => $('mWhy').textContent = b.dataset.when); on('mPet', () => garage('pet')); on('mMedals', medalsView); on('mIdea', idea); on('mOnline', onlineCard); onlineBadge(); onlineReady.then(online);
   wire(menu, exit); on('mGo', () => go()); on('mGarage', () => garage()); on('mCats', shelter); on('mDuel', duel); on('mHelp', help);
 }
 function idea() {   // пише боту, а бот передає власникові
