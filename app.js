@@ -279,12 +279,12 @@ if(vFar<90.){float near=smoothstep(90.,45.,vFar),n=n3(vLeaf*5.5)*.6+n3(vLeaf*13.
   const leafy = new Map(); for (const [x, y, g] of trees) { const k = Math.floor(x / 12) + ',' + Math.floor(y / 12); (leafy.get(k) || leafy.set(k, []).get(k)).push([x, y, g ? 2.7 : 3.9]); }
   world.leafy = (x, y) => { const i = Math.floor(x / 12), j = Math.floor(y / 12); for (let a = -1; a < 2; a++) for (let b = -1; b < 2; b++) if ((leafy.get((i + a) + ',' + (j + b)) || []).some(t => Math.hypot(t[0] - x, t[1] - y) < t[2])) return true; return false; };
   const Q = new THREE.Quaternion(), Yx = new THREE.Vector3(0, 1, 0), tone = new THREE.Color(), bark = new THREE.MeshLambertMaterial({color: 0x5b4636});
-  const plant = (list, shape, mat, stem, size) => { const a = new THREE.InstancedMesh(shape, mat, list.length), b = new THREE.InstancedMesh(stem, bark, list.length); list.forEach(([x, y, garden], i) => { const [h, w] = size(garden); M.compose(V(x, y), Q.setFromAxisAngle(Yx, rnd() * 6.28), new THREE.Vector3(w, h, w)); a.setMatrixAt(i, M); b.setMatrixAt(i, M); const e = .82 + rnd() * .36; a.setColorAt(i, tone.setRGB(e, e * (.95 + rnd() * .1), e * .97)); }); for (const m of [a, b]) { m.frustumCulled = false; m.castShadow = m === a; scene.add(m); } };
+  const plant = (list, shape, mat, stem, size) => { const a = new THREE.InstancedMesh(shape, mat, list.length), b = new THREE.InstancedMesh(stem, bark, list.length); list.forEach(([x, y, garden], i) => { const [h, w] = size(garden); M.compose(V(x, y), Q.setFromAxisAngle(Yx, rnd() * 6.28), new THREE.Vector3(w, h, w)); a.setMatrixAt(i, M); b.setMatrixAt(i, M); const e = .82 + rnd() * .36; a.setColorAt(i, tone.setRGB(e, e * (.95 + rnd() * .1), e * .97)); }); for (const m of [a, b]) { m.castShadow = m === a; m.userData.far = m === a ? 1400 : 500; scene.add(m); } };
   const stem = new THREE.CylinderGeometry(.07, .1, .3, 5).translate(0, .1, 0), round = trees.filter((t, i) => t[2] && i % 2), pines = trees.filter((t, i) => !(t[2] && i % 2));
   plant(pines, tier, leaf(0x4c9450, 0xc4d6e0, 'pine'), stem, g => { const h = g ? 3.5 + rnd() * 3 : 7 + rnd() * 8; return [h, h * .27]; }); plant(round, puff, leaf(0x8cb83f, 0xd2dce6, 'round', true), new THREE.CylinderGeometry(.05, .08, .6, 5).translate(0, .25, 0), () => { const h = 3.4 + rnd() * 2.4; return [h, h * .8]; });
   // кущі, трава, очерет
   const blade = (() => { const P = [], C = []; for (let i = 0; i < 13; i++) { const a = i * 2.4, r = .03 + i * .022, x = Math.cos(a) * r, z = Math.sin(a) * r, h = .7 + (i * 37 % 10) / 22, lx = Math.cos(a) * .13, lz = Math.sin(a) * .13, w = .02; P.push(x - w * Math.sin(a), 0, z + w * Math.cos(a), x + w * Math.sin(a), 0, z - w * Math.cos(a), x + lx, h, z + lz); C.push(.6, .6, .6, .6, .6, .6, 1.25, 1.25, 1.25); } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(C, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(P.map((_, i) => i % 3 === 1 ? 1 : 0), 3)); return g; })();
-  const sow = (list, shape, mat, size) => { const m = new THREE.InstancedMesh(shape, mat, list.length); list.forEach(([x, y], i) => { const [w, h] = size(); M.compose(V(x, y), Q.setFromAxisAngle(Yx, rnd() * 6.28), new THREE.Vector3(w, h, w)); m.setMatrixAt(i, M); const e = .8 + rnd() * .4; m.setColorAt(i, tone.setRGB(e, e, e * .95)); }); m.frustumCulled = false; m.receiveShadow = true; scene.add(m); return m; };
+  const sow = (list, shape, mat, size) => { const m = new THREE.InstancedMesh(shape, mat, list.length); list.forEach(([x, y], i) => { const [w, h] = size(); M.compose(V(x, y), Q.setFromAxisAngle(Yx, rnd() * 6.28), new THREE.Vector3(w, h, w)); m.setMatrixAt(i, M); const e = .8 + rnd() * .4; m.setColorAt(i, tone.setRGB(e, e, e * .95)); }); m.userData.far = shape === blade ? 260 : 600; m.receiveShadow = true; scene.add(m); return m; };
   const grassy = [], bushy = [], reedy = [], homes = H.filter(h => Math.abs(h.x) < 2000), total = phone ? 2600 : 6500;
   for (let i = 0; i < total * 2 && grassy.length < total; i++) { const h = homes[rnd() * homes.length | 0], a = rnd() * 6.28, d = 6 + rnd() * 26, x = h.x + Math.cos(a) * d, y = h.y + Math.sin(a) * d; if (gapTo(x, y) > .5 && !blocked(x, y, .4)) grassy.push([x, y]); }
   for (let i = 0; i < 2600 && bushy.length < (phone ? 800 : 1500); i++) { const h = homes[rnd() * homes.length | 0], a = rnd() * 6.28, d = 7 + rnd() * 9, x = h.x + Math.cos(a) * d, y = h.y + Math.sin(a) * d; if (gapTo(x, y) > 1.6 && !blocked(x, y, 1.1)) bushy.push([x, y]); }
@@ -295,9 +295,22 @@ if(vFar<90.){float near=smoothstep(90.,45.,vFar),n=n3(vLeaf*5.5)*.6+n3(vLeaf*13.
   const bg = new THREE.BufferGeometry(); bg.setAttribute('position', new THREE.Float32BufferAttribute(bp, 3)); bg.setAttribute('a', new THREE.Float32BufferAttribute(ba, 3));
   const birds = new THREE.Mesh(bg, new THREE.ShaderMaterial({uniforms: U, side: THREE.DoubleSide, transparent: true, vertexShader: 'uniform float time;uniform vec3 cam;attribute vec3 a;varying float o;void main(){float s=fract(a.z),wing=step(1.,a.z),t=time*(.11+.05*s)+a.x*6.28,R=60.+150.*a.y;vec3 c=vec3(cos(t)*R,38.+26.*s+sin(time*.7+a.x*9.)*4.,sin(t)*R);vec2 f=vec2(-sin(t),cos(t));vec3 p=position*1.15;p.y+=wing*sin(time*(8.+3.*s)+a.x*20.)*.7;vec3 q=c+vec3(f.y*p.x+f.x*p.z*-1.,p.y,-f.x*p.x-f.y*p.z);q.xz+=floor(cam.xz/220.+.5)*220.;vec4 v=viewMatrix*vec4(q,1.);o=smoothstep(420.,160.,-v.z);gl_Position=projectionMatrix*v;}', fragmentShader: 'uniform float night;varying float o;void main(){gl_FragColor=vec4(vec3(.05,.06,.09),o*(1.-night*.75));}'})); birds.frustumCulled = false; scene.add(birds);
   makeCars();
-  lawn = meadow(renderer, scene, {count: phone ? 15000 : 80000, size: phone ? 27 : 46, U}); for (const m of [pond, sand, lane, roofs]) lawn.block(m.geometry); world.lawn = lawn; turf = paints[1][0].color;
+  lawn = meadow(renderer, scene, {count: phone ? 15000 : 80000, size: phone ? 27 : 46, U}); for (const m of [pond, sand, lane, roofs]) lawn.block(m.geometry); world.lawn = lawn; turf = paints[1][0].color; chunks();
 }
 let lawn, turf;
+const cells = [];
+function chunks() {   // село ділимо на квадрати: відеокарта малює лише ті, що в кадрі, а не всі дерева одразу
+  const S = 300, key = (x, z) => Math.floor(x / S) + ',' + Math.floor(z / S), split = (n, at) => { const m = new Map(); for (let i = 0; i < n; i++) { const k = at(i); (m.get(k) || m.set(k, []).get(k)).push(i); } return m; };
+  for (const o of [...scene.children]) {
+    const g = o.geometry; let made = null;
+    if (o.isInstancedMesh && o.userData.far) { const A = o.instanceMatrix.array, K = o.instanceColor?.array; made = [...split(o.count, i => key(A[i * 16 + 12], A[i * 16 + 14])).values()].map(list => { const q = new THREE.InstancedMesh(g, o.material, list.length); if (K) q.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(list.length * 3), 3); list.forEach((i, n) => { q.instanceMatrix.array.set(A.subarray(i * 16, i * 16 + 16), n * 16); if (K) q.instanceColor.array.set(K.subarray(i * 3, i * 3 + 3), n * 3); }); q.computeBoundingSphere(); cells.push({o: q, at: q.boundingSphere.center, r: q.boundingSphere.radius, far: o.userData.far}); return q; }); o.dispose(); }
+    else if (o.isMesh && !o.isInstancedMesh && o.castShadow && !g.index && g.attributes.position.count > 15000) { const p = g.attributes.position; made = [...split(p.count / 3, i => key(p.getX(i * 3), p.getZ(i * 3))).values()].map(list => { const q = new THREE.BufferGeometry(); for (const [name, t] of Object.entries(g.attributes)) { const s = t.itemSize * 3, out = new t.array.constructor(list.length * s); list.forEach((i, n) => out.set(t.array.subarray(i * s, i * s + s), n * s)); q.setAttribute(name, new THREE.BufferAttribute(out, t.itemSize, t.normalized)); } return new THREE.Mesh(q, o.material); }); }
+    if (!made) continue; scene.remove(o); for (const q of made) { q.castShadow = o.castShadow; q.receiveShadow = o.receiveShadow; q.matrixAutoUpdate = false; scene.add(q); }
+  }
+}
+function near() {   // дрібне здалеку не видно, тож і не малюємо
+  const all = !world.game || camera.position.y > 45, k = look.step > 2 || look.fast ? .55 : phone ? .75 : 1; for (const c of cells) c.o.visible = all || Math.hypot(c.at.x - camera.position.x, c.at.z - camera.position.z) - c.r < c.far * k;
+}
 const seg = (x, y, a, b) => { const dx = b[0] - a[0], dy = b[1] - a[1], t = clamp(((x - a[0]) * dx + (y - a[1]) * dy) / (dx * dx + dy * dy || 1), 0, 1); return Math.hypot(x - a[0] - t * dx, y - a[1] - t * dy); };
 function blocked(x, y, pad = .6) {
   for (const [a, b] of [[0, 0], [pad, 0], [-pad, 0], [0, pad], [0, -pad]]) if ((grid.get(cell(x + a, y + b)) || []).some(f => inPoly(x + a, y + b, f))) return true;
@@ -507,22 +520,25 @@ const glowUp = (() => {   // кадр копіюємо з екрана, яскр
     join.uniforms.t.value = shot.texture; join.uniforms.a.value = A.texture; join.uniforms.b.value = B.texture; join.uniforms.k.value = mix(.4, .62, now.night); run(join, null); renderer.shadowMap.autoUpdate = auto;
   }; return draw;
 })();
-const look = {glow: true, ao: true, fast: false};
-world.quality = on => {   // true: краса, false: швидкість; без аргументу: що зараз
-  if (on !== undefined) { look.fast = !on; look.glow = look.ao = on && !world.plain; if (lawn) lawn.mesh.geometry.instanceCount = on ? lawn.full : 0; sun.castShadow = on; crisp.off = !on; crisp.n = crisp.sum = crisp.before = 0; crisp.ratio = Math.min(devicePixelRatio, on ? phone ? 1.6 : 2 : 1.15); renderer.setPixelRatio(crisp.ratio); U.dpr.value = crisp.ratio; size(); try { localStorage.setItem('selo-look', on ? 'nice' : 'fast'); } catch {} }
-  return !look.fast;
-};
-const crisp = {ratio: renderer.getPixelRatio(), n: 0, sum: 0, before: 0, off: false};
-function pace(ms) {   // чіткість знижуємо, лише якщо кадри повільні й це справді допомагає
-  if (crisp.off || ms > 250) return; crisp.sum += ms; if (++crisp.n < 90) return;
-  const avg = crisp.sum / crisp.n; crisp.n = crisp.sum = 0;
-  const set = r => { crisp.ratio = r; renderer.setPixelRatio(r); U.dpr.value = r; size(); };
-  if (crisp.before && avg > crisp.before * .88) { set(crisp.ratio / .8); crisp.off = true; return; }
-  if (avg > 24 && look.ao) { look.ao = false; return; }
-  if (avg > 24 && lawn && lawn.mesh.geometry.instanceCount > lawn.full * .3) { lawn.mesh.geometry.instanceCount = lawn.full * .3 | 0; return; }
-  if (avg > 24 && look.glow) { look.glow = false; return; }
-  if (avg > 24 && sun.castShadow) { sun.castShadow = false; return; }
-  if (avg > 24 && crisp.ratio * .8 >= .8) { crisp.before = avg; set(crisp.ratio * .8); } else crisp.before = 0;
+const look = {glow: true, ao: true, fast: false, step: 0, mode: 'auto'}, MODES = {top: 0, mid: 3, fast: 5};
+const crisp = {ratio: renderer.getPixelRatio(), n: 0, sum: 0, before: 0, off: false, skip: 2};
+const sharp = r => { crisp.ratio = r; renderer.setPixelRatio(r); U.dpr.value = r; size(); };
+function level(n) {   // 0: краса, 5: найшвидше. Кожна сходинка прибирає те, що помітно найменше
+  look.step = n; look.ao = n < 1 && !world.plain; if (lawn) lawn.mesh.geometry.instanceCount = n > 4 ? 0 : n > 1 ? lawn.full * .3 | 0 : lawn.full; look.glow = n < 4 && !world.plain; sun.castShadow = n < 5; look.fast = n > 4;
+  sharp(Math.min(devicePixelRatio, [phone ? 1.6 : 2, phone ? 1.6 : 2, phone ? 1.5 : 1.75, phone ? 1.3 : 1.5, 1.25, 1.1][n])); crisp.n = crisp.sum = crisp.before = 0;
+}
+world.mode = m => { if (m) { look.mode = m; crisp.off = m !== 'auto'; crisp.skip = 1; level(MODES[m] ?? 0); try { localStorage.setItem('selo-look', m); localStorage.removeItem('selo-auto'); } catch {} } return look.mode; };
+world.quality = on => { if (on !== undefined) world.mode(on ? 'top' : 'fast'); return !look.fast; };
+world.snap = () => { renderer.setRenderTarget(null); if (look.glow) glowUp(); else renderer.render(scene, camera); return renderer.domElement.toDataURL('image/jpeg', .93); };
+const meter = {on: false, n: 0, t: 0, fps: 0, e: null}; try { meter.on = localStorage.getItem('selo-fps') === '1'; } catch {}
+world.fps = on => { if (on !== undefined) { meter.on = on; try { localStorage.setItem('selo-fps', on ? '1' : '0'); } catch {} $('gFps').classList.toggle('on', on); } return meter; };
+function pace(ms) {   // у режимі «авто» спускаємося сходинками, доки гра не стане плавною
+  if (ms < 1000) { meter.n++; meter.t += ms; if (meter.t > 500) { meter.fps = Math.round(meter.n * 1000 / meter.t); meter.n = meter.t = 0; if (meter.on) $('gFps').textContent = `${meter.fps} FPS`; const e = $('mFps'); if (e) e.textContent = meter.fps; } }
+  if (crisp.off || ms > 250) return; crisp.sum += ms; if (++crisp.n < 50) return;
+  const avg = crisp.sum / crisp.n; crisp.n = crisp.sum = 0; if (crisp.skip-- > 0) return; crisp.skip = 0;   // перші секунди завантаження не рахуємо
+  if (crisp.before && avg > crisp.before * .88) { sharp(crisp.ratio / .8); crisp.off = true; return; }
+  if (avg > 24 && look.step < 5) { level(Math.min(5, look.step + (avg > 45 ? 2 : 1))); try { localStorage.setItem('selo-auto', look.step + ' ' + Date.now()); } catch {} return; }
+  if (avg > 24 && crisp.ratio * .8 >= .8) { crisp.before = avg; sharp(crisp.ratio * .8); } else crisp.before = 0;
 }
 function frame(ms) {
   pace(ms - last);
@@ -530,7 +546,7 @@ function frame(ms) {
   if ((tick += dt) > .5) { tick = 0; hud(); }
   KINDS.forEach((q, i) => { const on = q.length && q.every(x => state(x, S.min) === '+'), p = U.power.value; p[i] = clamp(p[i] + (on ? 1 : -1) * dt / (calm ? .01 : 2.4), 0, 1); });
   if (world.game) { world.game.frame(dt); S.min = world.game.minute; U.power.value.fill(0); }
-  move(dt); atmosphere(dt, false); cars.forEach(c => drive(c, dt)); label(); if (look.glow) glowUp(); else renderer.render(scene, camera);
+  move(dt); atmosphere(dt, false); cars.forEach(c => drive(c, dt)); label(); near(); if (look.glow) glowUp(); else renderer.render(scene, camera);
 }
 if (/tgWebApp/.test(location.hash)) {   // відкрито в Telegram: на весь екран, і щоб жест угору-вниз не закривав вікно
   const s = document.createElement('script'); s.src = 'https://telegram.org/js/telegram-web-app.js';
@@ -539,7 +555,7 @@ if (/tgWebApp/.test(location.hash)) {   // відкрито в Telegram: на в
 }
 async function start() {
   size(); const [D] = await Promise.all([fetch('village.json?v=' + (document.getElementById('ver')?.dataset.v || 0)).then(r => { if (!r.ok) throw r.status; return r.json(); }), loadSchedule(), loadWeather()]);
-  build(D); hud(); ui(); atmosphere(.016, true); renderer.setAnimationLoop(frame); try { if (localStorage.getItem('selo-look') === 'fast') world.quality(false); } catch {} $('msg').classList.add('gone');
+  build(D); hud(); ui(); atmosphere(.016, true); renderer.setAnimationLoop(frame); try { const m = localStorage.getItem('selo-look'), [n, t] = (localStorage.getItem('selo-auto') || '').split(' ').map(Number); if (m in MODES) world.mode(m); else if (n > 0 && Date.now() - t < 2592e5) level(Math.min(5, n)); } catch {} $('gFps').classList.toggle('on', meter.on); $('msg').classList.add('gone');
   if (/[#&]game/.test(location.hash)) $('play').click();
   setInterval(loadSchedule, 300e3); setInterval(loadWeather, 900e3); document.addEventListener('visibilitychange', () => { if (!document.hidden) { loadSchedule(); loadWeather(); } });
 }
