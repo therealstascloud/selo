@@ -512,7 +512,7 @@ if (/tgWebApp/.test(location.hash)) {   // відкрито в Telegram: на в
   document.head.append(s);
 }
 async function start() {
-  size(); const [D] = await Promise.all([fetch('village.json').then(r => { if (!r.ok) throw r.status; return r.json(); }), loadSchedule(), loadWeather()]);
+  size(); const [D] = await Promise.all([fetch('village.json?v=' + (document.getElementById('ver')?.dataset.v || 0)).then(r => { if (!r.ok) throw r.status; return r.json(); }), loadSchedule(), loadWeather()]);
   build(D); hud(); ui(); atmosphere(.016, true); renderer.setAnimationLoop(frame); try { if (localStorage.getItem('selo-look') === 'fast') world.quality(false); } catch {} $('msg').classList.add('gone');
   if (/[#&]game/.test(location.hash)) $('play').click();
   setInterval(loadSchedule, 300e3); setInterval(loadWeather, 900e3); document.addEventListener('visibilitychange', () => { if (!document.hidden) { loadSchedule(); loadWeather(); } });

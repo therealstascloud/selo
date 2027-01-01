@@ -89,7 +89,13 @@ body.game .top,body.game .bottom,body.game #lift{display:none}body.game #c{point
 .shop button:disabled{opacity:.5;cursor:default}
 @media (max-width:480px){.four.six{grid-template-columns:repeat(4,1fr)}.acts{gap:8px}.acts button{width:58px;height:58px}#gCard{padding:12px}#gCard>div{padding:18px}#gCard h2{font-size:22px}}
 </style>
-<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js"}}</script>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js","./app.js":"./app.js?v=270101163958","./game.js":"./game.js?v=270101163958","./online.js":"./online.js?v=270101163958"}}</script>
+<script id="ver" data-v="270101163958">
+// Телефон міг запам'ятати стару сторінку: питаємо сайт про версію і, якщо вона новіша, перезавантажуємося один раз
+(() => { const mine = document.currentScript.dataset.v, check = () => fetch('version.json?' + Date.now(), {cache: 'no-store'}).then(r => r.ok ? r.json() : null).then(j => {
+  if (!j || !/^\w+$/.test(j.v) || j.v === mine) return; let tried; try { tried = sessionStorage.getItem('v'); sessionStorage.setItem('v', j.v); } catch { return; } if (tried === j.v || document.body.classList.contains('game') && !document.getElementById('mGo')) return;
+  const h = location.hash; location.replace(location.pathname + '?v=' + j.v + h); }).catch(() => {}); check(); document.addEventListener('visibilitychange', () => document.hidden || check()); })();
+</script>
 </head>
 <body>
 <canvas id="c" aria-label="3D-модель села Кийлів"></canvas>
@@ -131,6 +137,6 @@ body.game .top,body.game .bottom,body.game #lift{display:none}body.game #c{point
   <div id="gCard" role="dialog" aria-modal="true"><div></div></div>
 </section>
 <div id="msg">Будую село…</div>
-<script type="module" src="app.js"></script>
+<script type="module" src="./app.js?v=270101163958"></script>
 </body>
 </html>
